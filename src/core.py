@@ -124,6 +124,15 @@ PROMPT_POOL = [
 
 MODEL_PRESETS: list[dict[str, Any]] = [
     {
+        "id": "roneneldan/TinyStories-1M",
+        "label": "TinyStories 1M",
+        "params": "1M",
+        "layers": 8,
+        "hidden": 64,
+        "tag": "winzig",
+        "note": "Extrem winziges GPT-Neo: 8 Schichten, 64d. Der kleinste Kandidat – perfekt für schnelle CPU-Läufe.",
+    },
+    {
         "id": "roneneldan/TinyStories-8M",
         "label": "TinyStories 8M",
         "params": "8M",
@@ -196,6 +205,13 @@ MODEL_PRESETS: list[dict[str, Any]] = [
         "note": "24 Schichten, 896d. Größer – der erste Lauf braucht Geduld, RAM und ~1 GB Download.",
     },
 ]
+
+NEO_MODELS = {
+    "roneneldan/TinyStories-8M",
+    "roneneldan/TinyStories-1M",
+    "roneneldan/TinyStories-33M",
+}
+
 
 SYNTHETIC_MODEL: dict[str, Any] = {
     "id": "synthetic",
@@ -1277,6 +1293,76 @@ def _analyze_torch(model_id: str, prompt: str, seed: int, reduction: str, starte
 # ---------------------------------------------------------------------------
 
 
+def _load_torch_bin_state_dict(path: str) -> dict[str, np.ndarray]:
+    import collections
+    import pickle
+    import zipfile
+
+    dtypes = {
+        "FloatStorage": np.float32,
+        "HalfStorage": np.float16,
+        "BFloat16Storage": np.float32,
+        "DoubleStorage": np.float64,
+        "LongStorage": np.int64,
+        "IntStorage": np.int32,
+        "ShortStorage": np.int16,
+        "CharStorage": np.int8,
+        "ByteStorage": np.uint8,
+        "BoolStorage": np.bool_,
+    }
+    with zipfile.ZipFile(path) as zf:
+        names = zf.namelist()
+        pkl_name = next((n for n in names if n.endswith("/data.pkl") or n == "data.pkl"), None)
+        if pkl_name is None:
+            raise UserError("pytorch_model.bin enthält keine data.pkl – bitte Modell mit safetensors verwenden.")
+        prefix = pkl_name.rsplit("/", 1)[0] if "/" in pkl_name else ""
+
+        class TorchUnpickler(pickle.Unpickler):
+            def __init__(self, file_obj):
+                super().__init__(file_obj)
+                self.cache: dict[str, np.ndarray] = {}
+
+            def find_class(self, module, name):
+                if module == "torch._utils" and name in ("_rebuild_tensor_v2", "_rebuild_tensor"):
+                    return self._rebuild
+                if module == "collections" and name == "OrderedDict":
+                    return collections.OrderedDict
+                if module == "torch" and name.endswith("Storage"):
+                    return type(name, (object,), {})
+                raise pickle.UnpicklingError(f"Nicht unterstütztes Objekt im Checkpoint: {module}.{name}")
+
+            def persistent_load(self, pid):
+                if not (isinstance(pid, tuple) and pid and pid[0] == "storage"):
+                    raise pickle.UnpicklingError("Unerwarteter Storage-Verweis im Checkpoint.")
+                _, storage_type, key, _location, numel = pid
+                type_name = storage_type if isinstance(storage_type, str) else storage_type.__name__
+                if type_name == "BFloat16Storage":
+                    raw = zf.read(f"{prefix}/data/{key}" if prefix else f"data/{key}")
+                    u16 = np.frombuffer(raw, dtype=np.dtype("<u2"), count=int(numel))
+                    return (u16.astype(np.uint32) << 16).view(np.float32)
+                dtype = dtypes.get(type_name)
+                if dtype is None:
+                    raise UserError(f"Nicht unterstützter Storage-Typ im Checkpoint: {type_name}")
+                if key not in self.cache:
+                    entry = f"{prefix}/data/{key}" if prefix else f"data/{key}"
+                    self.cache[key] = np.frombuffer(zf.read(entry), dtype=np.dtype(dtype).newbyteorder("<"), count=int(numel))
+                return self.cache[key]
+
+            def _rebuild(self, storage, storage_offset, size, stride, *_rest):
+                offset = int(storage_offset)
+                shape = tuple(int(v) for v in size)
+                if not shape:
+                    return np.asarray(storage[offset]).copy()
+                arr = storage[offset:]
+                strides = tuple(int(st) * arr.strides[0] for st in stride)
+                view = np.lib.stride_tricks.as_strided(arr, shape=shape, strides=strides)
+                return np.ascontiguousarray(view).copy()
+
+        with zf.open(pkl_name) as fh:
+            state = TorchUnpickler(fh).load()
+    return {str(k): np.asarray(v) for k, v in state.items()}
+
+
 class NumpyGPT2:
     def __init__(self, model_id: str):
         from huggingface_hub import hf_hub_download
@@ -1423,15 +1509,184 @@ class NumpyGPT2:
         return hidden_states, logits_last, logit_lens_hidden
 
 
+class NumpyGPTNeo:
+    def __init__(self, model_id: str):
+        from huggingface_hub import hf_hub_download
+        from safetensors.numpy import load_file
+        from tokenizers import Tokenizer
+
+        t_start = time.perf_counter()
+        _log(f"NumPy-GPT-Neo-Fallback · lade Dateien für '{model_id}' · Cache: {_hf_cache_dir()}")
+
+        def fetch(name: str) -> str:
+            _log(f"  Hugging Face: {model_id}/{name} …")
+            if name == "config.json":
+                _set_progress("weights", f"Lade Konfiguration von {model_id} …", 0.10)
+            elif name == "tokenizer.json":
+                _set_progress("weights", f"Lade Tokenizer von {model_id} …", 0.14)
+            else:
+                _set_progress("weights", f"Lade Modellgewichte von {model_id} … ({name}, erster Lauf ggf. Download)", 0.24)
+            t_f = time.perf_counter()
+            try:
+                path = hf_hub_download(repo_id=model_id, filename=name, local_files_only=True)
+            except Exception:
+                path = hf_hub_download(repo_id=model_id, filename=name)
+            try:
+                size_text = f"{os.path.getsize(path) / 1e6:.1f} MB"
+            except OSError:
+                size_text = "?"
+            _log(f"    → {Path(path).name} ({size_text}, {time.perf_counter() - t_f:.2f}s)")
+            _log(f"    Pfad: {path}", verbose_only=True)
+            return path
+
+        cfg_path = fetch("config.json")
+        config = json.loads(Path(cfg_path).read_text(encoding="utf-8"))
+        if config.get("model_type") != "gpt_neo":
+            raise UserError(
+                f"Der NumPy-GPT-Neo-Fallback unterstützt nur GPT-Neo ({model_id} ist {config.get('model_type')})."
+            )
+        tok_path = fetch("tokenizer.json")
+        loaded_tokenizer = Tokenizer.from_file(tok_path)
+        if hasattr(loaded_tokenizer, "compile"):
+            try:
+                loaded_tokenizer = loaded_tokenizer.compile()
+            except Exception:
+                pass
+        self.tokenizer = loaded_tokenizer
+
+        raw_weights = None
+        weights_source = None
+        try:
+            weights_path = fetch("model.safetensors")
+            raw_weights = load_file(weights_path)
+            weights_source = "model.safetensors"
+        except Exception as exc:
+            _log(f"  model.safetensors nicht nutzbar ({type(exc).__name__}) – versuche pytorch_model.bin …")
+            weights_path = fetch("pytorch_model.bin")
+            raw_weights = _load_torch_bin_state_dict(weights_path)
+            weights_source = "pytorch_model.bin"
+        if "transformer.wte.weight" not in raw_weights and "wte.weight" in raw_weights:
+            raw_weights = {
+                (k if k.startswith("lm_head.") else "transformer." + k): v for k, v in raw_weights.items()
+            }
+        self.w = {
+            k: np.asarray(v, dtype=np.float32)
+            for k, v in raw_weights.items()
+            if not k.endswith("attn.attention.bias") and not k.endswith("attn.attention.masked_bias")
+        }
+
+        self.config = config
+        self.model_type = "gpt_neo"
+        self.n_layer = int(config["num_layers"])
+        self.n_embd = int(config["hidden_size"])
+        self.n_head = int(config["num_heads"])
+        self.head_dim = self.n_embd // self.n_head
+        self.eps = float(config.get("layer_norm_epsilon", 1e-5))
+        self.vocab_size = int(config.get("vocab_size", 50257))
+        self.window = int(config.get("window_size", 256) or 256)
+        attention_types = config.get("attention_types") or [[["global"], self.n_layer]]
+        layer_types: list[str] = []
+        for pattern, count in attention_types:
+            for _ in range(int(count)):
+                layer_types.extend(str(x) for x in pattern)
+        self.layer_types = (layer_types + ["global"] * self.n_layer)[: self.n_layer]
+        self.wte = self.w["transformer.wte.weight"]
+        self.wpe = self.w["transformer.wpe.weight"]
+        lm = self.w.get("lm_head.weight")
+        self.lm_head = lm if lm is not None else self.wte
+        self.lm_bias = self.w.get("lm_head.bias")
+        self._ln_f = (self.w["transformer.ln_f.weight"], self.w["transformer.ln_f.bias"])
+        n_params = sum(int(v.size) for v in self.w.values())
+        _log(
+            f"  NumPy-GPT-Neo bereit ({time.perf_counter() - t_start:.2f}s) · {weights_source} · "
+            f"{self.n_layer} Schichten · {self.n_embd}d · {self.n_head} Heads · {n_params / 1e6:.1f}M Parameter"
+        )
+        _set_progress("loaded", f"Modell bereit · {self.n_layer} Schichten · {self.n_embd}d · starte Forward-Pass …", 0.42)
+
+    def _ln(self, x: np.ndarray, w: np.ndarray, b: np.ndarray) -> np.ndarray:
+        mean = x.mean(axis=-1, keepdims=True)
+        var = ((x - mean) ** 2).mean(axis=-1, keepdims=True)
+        return (x - mean) / np.sqrt(var + self.eps) * w + b
+
+    def _gelu_new(self, x: np.ndarray) -> np.ndarray:
+        return 0.5 * x * (1.0 + np.tanh(0.7978845608028654 * (x + 0.044715 * x**3)))
+
+    def encode(self, prompt: str) -> tuple[list[int], list[str], bool]:
+        enc = self.tokenizer.encode(prompt, add_special_tokens=False)
+        ids_all = list(enc.ids)
+        truncated = len(ids_all) > MAX_TOKENS
+        ids = ids_all[:MAX_TOKENS]
+        if not ids:
+            raise UserError("Die Eingabe ergab keine Tokens. Bitte einen Satz mit Wörtern eingeben.")
+        tokens = []
+        for tid in ids:
+            text = self.tokenizer.decode([int(tid)], skip_special_tokens=False)
+            text = text.replace("\n", "↵").replace("\t", "⇥").strip() or "␣"
+            tokens.append(text[:24])
+        return ids, tokens, truncated
+
+    def forward(self, ids: list[int]) -> tuple[list[np.ndarray], np.ndarray, list[np.ndarray]]:
+        n = len(ids)
+        idx = np.asarray(ids, dtype=np.int64)
+        x = self.wte[idx].astype(np.float32) + self.wpe[:n].astype(np.float32)
+        hidden_states = [x.copy()]
+        causal = np.triu(np.ones((n, n), dtype=bool), 1)
+        positions = np.arange(n)
+        too_far = positions[None, :] < (positions[:, None] - (self.window - 1))
+        for layer in range(self.n_layer):
+            p = f"transformer.h.{layer}."
+            h = x
+            a = self._ln(h, self.w[p + "ln_1.weight"], self.w[p + "ln_1.bias"])
+            qa = p + "attn.attention."
+            q = a @ self.w[qa + "q_proj.weight"].T
+            k = a @ self.w[qa + "k_proj.weight"].T
+            v = a @ self.w[qa + "v_proj.weight"].T
+            if qa + "q_proj.bias" in self.w:
+                q = q + self.w[qa + "q_proj.bias"]
+                k = k + self.w[qa + "k_proj.bias"]
+                v = v + self.w[qa + "v_proj.bias"]
+            q = q.reshape(n, self.n_head, self.head_dim).transpose(1, 0, 2)
+            k = k.reshape(n, self.n_head, self.head_dim).transpose(1, 0, 2)
+            v = v.reshape(n, self.n_head, self.head_dim).transpose(1, 0, 2)
+            scores = q @ k.transpose(0, 2, 1)
+            mask = causal if self.layer_types[layer] == "global" else (causal | too_far)
+            scores[:, mask] = -np.inf
+            scores = scores - scores.max(axis=-1, keepdims=True)
+            weights = np.exp(scores)
+            weights = weights / weights.sum(axis=-1, keepdims=True)
+            y = (weights @ v).transpose(1, 0, 2).reshape(n, self.n_embd)
+            x = h + (y @ self.w[qa + "out_proj.weight"].T + self.w[qa + "out_proj.bias"])
+            h2 = x
+            m = self._ln(x, self.w[p + "ln_2.weight"], self.w[p + "ln_2.bias"])
+            m = self._gelu_new(m @ self.w[p + "mlp.c_fc.weight"].T + self.w[p + "mlp.c_fc.bias"])
+            x = h2 + (m @ self.w[p + "mlp.c_proj.weight"].T + self.w[p + "mlp.c_proj.bias"])
+            if layer < self.n_layer - 1:
+                hidden_states.append(x.copy())
+        final = self._ln(x, self._ln_f[0], self._ln_f[1])
+        hidden_states.append(final.copy())
+        logits_last = final[-1] @ self.lm_head.T
+        if self.lm_bias is not None:
+            logits_last = logits_last + self.lm_bias
+        logit_lens_hidden = []
+        for h in hidden_states[:-1]:
+            z = self._ln(h[-1], self._ln_f[0], self._ln_f[1]) @ self.lm_head.T
+            if self.lm_bias is not None:
+                z = z + self.lm_bias
+            logit_lens_hidden.append(z)
+        return hidden_states, logits_last, logit_lens_hidden
+
+
 def _analyze_numpy_gpt2(model_id: str, prompt: str, seed: int, reduction: str, started: float, preview: bool) -> dict[str, Any]:
-    engine: NumpyGPT2 = _MODEL_STATE["model"]
+    engine: Any = _MODEL_STATE["model"]
+    backend = _MODEL_STATE.get("backend") or "numpy-gpt2"
+    engine_label = "NumPy-GPT-Neo" if backend == "numpy-gptneo" else "NumPy-GPT-2"
     ids, tokens, truncated = engine.encode(prompt)
     if len(ids) < MIN_TOKENS:
         raise UserError(
             f"Der Satz ergibt mit {model_id} nur {len(ids)} Tokens. Bitte mindestens {MIN_TOKENS} Tokens eingeben."
         )
     _log(f"Tokens ({len(tokens)}): " + " · ".join(tokens)[:220])
-    _log(f"Forward-Pass: {len(ids)} Tokens durch {model_id} (NumPy-GPT-2, CPU) …")
+    _log(f"Forward-Pass: {len(ids)} Tokens durch {model_id} ({engine_label}, CPU) …")
     _set_progress("forward", f"Forward-Pass: {len(ids)} Tokens durch {model_id} …", 0.50)
     t_fwd = time.perf_counter()
     hidden_states, logits, lens_logits = engine.forward(ids)
@@ -1473,9 +1728,9 @@ def _analyze_numpy_gpt2(model_id: str, prompt: str, seed: int, reduction: str, s
         "layers": engine.n_layer,
         "hidden": engine.n_embd,
         "source": "hf",
-        "backend": "numpy-gpt2",
+        "backend": backend,
     }
-    notes = ["NumPy-GPT-2-Fallback aktiv (kein PyTorch): mathematisch dieselbe Forward-Pass-Architektur."]
+    notes = [f"{engine_label}-Fallback aktiv (kein PyTorch): dieselbe Forward-Pass-Architektur, in NumPy nachgebaut."]
     if truncated:
         notes.append(f"Auf {MAX_TOKENS} Tokens gekürzt – die ersten {MAX_TOKENS} Tokens werden gezeigt.")
     run_id = hashlib.sha1(f"{model_id}|{prompt}|{seed}|{time.time_ns()}".encode()).hexdigest()[:12]
@@ -1512,19 +1767,27 @@ def _analyze_model(model_id: str, prompt: str, seed: int, reduction: str, starte
     force_numpy = os.environ.get("MANTA_NUMPY_GPT2") == "1"
     has_torch = importlib.util.find_spec("torch") is not None and importlib.util.find_spec("transformers") is not None
     gpt2_family = model_id in {"gpt2", "distilgpt2"} or model_id.startswith("gpt2")
-    if force_numpy or (not has_torch and gpt2_family and _numpy_fallback_available()):
+    neo_family = model_id in NEO_MODELS or "TinyStories" in model_id
+    numpy_supported = gpt2_family or neo_family
+    if force_numpy and not numpy_supported:
+        raise UserError(
+            f"Der NumPy-Fallback unterstützt nur GPT-2-Familie und TinyStories/GPT-Neo ({model_id} nicht). "
+            "Bitte mit PyTorch/uv starten."
+        )
+    if force_numpy or (not has_torch and numpy_supported and _numpy_fallback_available()):
+        backend_name = "numpy-gptneo" if neo_family else "numpy-gpt2"
         engine_id = f"numpy:{model_id}"
-        if _MODEL_STATE.get("backend") != "numpy-gpt2" or _MODEL_STATE.get("id") != engine_id:
-            _MODEL_STATE.update({"id": engine_id, "backend": "numpy-gpt2", "model": None, "tokenizer": None, "config": None})
+        if _MODEL_STATE.get("backend") != backend_name or _MODEL_STATE.get("id") != engine_id:
+            _MODEL_STATE.update({"id": engine_id, "backend": backend_name, "model": None, "tokenizer": None, "config": None})
             gc.collect()
-            engine = NumpyGPT2(model_id)
+            engine = NumpyGPTNeo(model_id) if neo_family else NumpyGPT2(model_id)
             _MODEL_STATE["model"] = engine
         return _analyze_numpy_gpt2(model_id, prompt, seed, reduction, started, preview)
     if not has_torch:
         raise UserError(
             "PyTorch/Transformers sind nicht verfügbar. Starte das Skript mit `uv run manta_manifold.py` "
-            "oder nutze den synthetischen Kontrollfall. Für GPT-2-Modelle gibt es den NumPy-Fallback "
-            "(MANTA_NUMPY_GPT2=1)."
+            "oder nutze den synthetischen Kontrollfall. Für GPT-2-Modelle und TinyStories (GPT-Neo) gibt es "
+            "den NumPy-Fallback (MANTA_NUMPY_GPT2=1)."
         )
     if _MODEL_STATE.get("backend") != "torch" or _MODEL_STATE.get("id") != model_id:
         _MODEL_STATE.update({"id": model_id, "backend": "torch", "model": None, "tokenizer": None, "config": None})
