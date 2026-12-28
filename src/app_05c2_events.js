@@ -192,7 +192,21 @@
       }
     });
     $("#playBtn").addEventListener("click", togglePlay);
-    $("#gifBtn").addEventListener("click", () => exportGif());
+    $("#exportBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleExportMenu();
+    });
+    $("#exportVideoBtn").addEventListener("click", () => {
+      closeExportMenu();
+      exportVideo();
+    });
+    $("#exportGifBtn").addEventListener("click", () => {
+      closeExportMenu();
+      exportGif();
+    });
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("#exportMenu") && !e.target.closest("#exportBtn")) closeExportMenu();
+    });
     const speeds = [0.5, 1, 2];
     $("#speedBtn").addEventListener("click", () => {
       const idx = speeds.indexOf(state.speed);
@@ -262,10 +276,11 @@
       } else if (e.key.toLowerCase() === "r") {
         handleRoll();
       } else if (e.key.toLowerCase() === "g") {
-        exportGif();
+        toggleExportMenu();
       } else if (e.key === "0") {
         resetCamera();
       } else if (e.key === "Escape") {
+        closeExportMenu();
         closePanels();
       }
     });

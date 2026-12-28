@@ -1,0 +1,12 @@
+[manta 21:43:49] Start · Python 3.14.10 · /usr/bin/python3
+[manta 21:43:49] Modus: Demo · nur synthetische Kontrollfälle, keine Modellgewichte
+
+  MANTA · Rips manifolds through transformer layers
+  ────────────────────────────────────────────────────────────────
+  Lokal erreichbar:  http://127.0.0.1:8771/
+  Modus:             Demo · nur synthetische Kontrollfälle (keine Gewichte)
+  Beenden:           Strg+C
+  Widmung:           Den Mantarochen – aus persönlicher Liebe und Respekt.
+  ────────────────────────────────────────────────────────────────
+
+[manta] "GET /api/health HTTP/1.1" 200 -

@@ -3217,7 +3217,7 @@ input[type="number"] {
   background: rgba(12, 29, 46, 0.75);
 }
 
-.gif-btn {
+.export-btn {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
@@ -3235,26 +3235,127 @@ input[type="number"] {
   transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
 }
 
-.gif-btn svg {
+.export-btn svg {
   width: 13px;
   height: 13px;
   flex: 0 0 13px;
 }
 
-.gif-btn:hover {
+.export-btn:hover {
   color: #ffffff;
   border-color: rgba(103, 244, 223, 0.6);
   background: linear-gradient(145deg, rgba(18, 58, 68, 0.9), rgba(26, 34, 74, 0.9));
   box-shadow: 0 0 22px rgba(103, 244, 223, 0.16);
 }
 
-.gif-btn:active {
+.export-btn:active {
   transform: translateY(1px);
 }
 
-.gif-btn:disabled {
+.export-btn:disabled {
   opacity: 0.55;
   cursor: wait;
+}
+
+.export-btn[aria-expanded="true"] {
+  color: #ffffff;
+  border-color: rgba(103, 244, 223, 0.65);
+  background: linear-gradient(145deg, rgba(18, 58, 68, 0.92), rgba(26, 34, 74, 0.92));
+}
+
+.export-menu {
+  position: absolute;
+  right: 10px;
+  bottom: calc(100% + 11px);
+  z-index: 30;
+  width: min(360px, calc(100vw - 36px));
+  padding: 9px;
+  border-radius: 18px;
+  background: linear-gradient(160deg, rgba(8, 22, 36, 0.96), rgba(4, 11, 20, 0.94));
+  border: 1px solid rgba(150, 222, 255, 0.18);
+  -webkit-backdrop-filter: blur(22px) saturate(130%);
+  backdrop-filter: blur(22px) saturate(130%);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  animation: exportMenuIn 0.24s var(--ease) both;
+}
+
+.export-menu[hidden] {
+  display: none;
+}
+
+@keyframes exportMenuIn {
+  from { opacity: 0; transform: translateY(7px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.export-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  width: 100%;
+  padding: 10px 11px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: rgba(8, 20, 33, 0.55);
+  text-align: left;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+}
+
+.export-option:hover {
+  background: rgba(16, 42, 58, 0.86);
+  border-color: rgba(103, 244, 223, 0.34);
+}
+
+.export-option:active {
+  transform: translateY(1px);
+}
+
+.export-opt-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  color: #f2fbfd;
+}
+
+.export-opt-sub {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.export-badge {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(103, 244, 223, 0.34);
+  background: rgba(103, 244, 223, 0.10);
+  color: var(--aqua);
+  font-family: var(--mono);
+  font-size: 7.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.export-badge.alt {
+  border-color: rgba(255, 210, 128, 0.3);
+  background: rgba(255, 210, 128, 0.07);
+  color: var(--amber);
+}
+
+.export-menu-note {
+  padding: 6px 6px 3px;
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--faint);
 }
 
 .canvas-hint {
@@ -3631,6 +3732,14 @@ input[type="number"] {
     min-width: 38px;
     padding: 0 7px;
   }
+  .export-btn {
+    height: 30px;
+    padding: 0 8px 0 7px;
+  }
+  .export-menu {
+    right: 0;
+    bottom: calc(100% + 9px);
+  }
   .transport-now {
     font-size: 9px;
   }
@@ -3929,10 +4038,21 @@ input[type="number"] {
     </div>
   </div>
   <button type="button" id="speedBtn" class="speed-btn" title="Geschwindigkeit wechseln">1×</button>
-  <button type="button" id="gifBtn" class="gif-btn" title="Aktuellen Manifold-View als animiertes GIF exportieren" aria-label="Manifold-View als GIF exportieren">
-    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.6" y="3" width="12.8" height="10" rx="2.2" stroke="currentColor" stroke-width="1.3"/><path d="M5 3v10M11 3v10M1.8 6.2h2.9M11.3 6.2h2.9M1.8 9.8h2.9M11.3 9.8h2.9" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>
-    <span>GIF</span>
+  <button type="button" id="exportBtn" class="export-btn" title="View exportieren – Video oder GIF (G)" aria-label="View exportieren" aria-haspopup="menu" aria-expanded="false">
+    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2.2v7.1M5.2 6.8 8 9.6l2.8-2.8M3 11.4v1.4c0 .7.6 1.2 1.2 1.2h7.6c.7 0 1.2-.6 1.2-1.2v-1.4" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span>Export</span>
   </button>
+  <div class="export-menu" id="exportMenu" role="menu" hidden>
+    <button type="button" id="exportVideoBtn" class="export-option" role="menuitem">
+      <span class="export-opt-title"><span class="export-badge">Smooth</span> Video · WebM/MP4</span>
+      <span class="export-opt-sub">1280 px · 30 fps · Truecolor · sanfte Kamera</span>
+    </button>
+    <button type="button" id="exportGifBtn" class="export-option" role="menuitem">
+      <span class="export-opt-title"><span class="export-badge alt">Kompatibel</span> GIF · 256 Farben</span>
+      <span class="export-opt-sub">960 px · 20 fps · Globalpalette · ohne Dithering</span>
+    </button>
+    <div class="export-menu-note">Beide Exporte übernehmen Labels, Flügel, Kanten und Gezeiten aus dem aktuellen View. Der Flug geht vom Embedding bis zur letzten Schicht.</div>
+  </div>
 </div>
 <div class="canvas-hint" id="canvasHint">ziehen: rotieren · rad: zoomen · doppelklick: zentrum</div>
 
@@ -6310,7 +6430,21 @@ void main() {
       }
     });
     $("#playBtn").addEventListener("click", togglePlay);
-    $("#gifBtn").addEventListener("click", () => exportGif());
+    $("#exportBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleExportMenu();
+    });
+    $("#exportVideoBtn").addEventListener("click", () => {
+      closeExportMenu();
+      exportVideo();
+    });
+    $("#exportGifBtn").addEventListener("click", () => {
+      closeExportMenu();
+      exportGif();
+    });
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("#exportMenu") && !e.target.closest("#exportBtn")) closeExportMenu();
+    });
     const speeds = [0.5, 1, 2];
     $("#speedBtn").addEventListener("click", () => {
       const idx = speeds.indexOf(state.speed);
@@ -6380,10 +6514,11 @@ void main() {
       } else if (e.key.toLowerCase() === "r") {
         handleRoll();
       } else if (e.key.toLowerCase() === "g") {
-        exportGif();
+        toggleExportMenu();
       } else if (e.key === "0") {
         resetCamera();
       } else if (e.key === "Escape") {
+        closeExportMenu();
         closePanels();
       }
     });
@@ -6421,14 +6556,14 @@ void main() {
 
   function exportFramePlan() {
     const S = state.S;
-    const fps = 12.5;
-    const delay = 80;
+    const fps = 20;
+    const delay = 50;
     if (S <= 1) return { total: 1, move: 1, hold: 0, fps, delay };
     const layersPerSec = state.speed * Math.max(0.85, (S - 1) / 12);
     const natural = (S - 1) / Math.max(layersPerSec, 1e-3) + 0.55;
-    const total = clamp(Math.round(natural * fps), 32, 76);
-    const hold = Math.min(6, Math.max(2, Math.round(total * 0.08)));
-    const move = Math.max(12, total - hold);
+    const total = clamp(Math.round(natural * fps), 40, 92);
+    const hold = Math.min(6, Math.max(2, Math.round(total * 0.07)));
+    const move = Math.max(20, total - hold);
     return { total: move + hold, move, hold, fps, delay };
   }
 
@@ -6443,50 +6578,147 @@ void main() {
     ctx.closePath();
   }
 
-  function drawGifCaption(ctx, EW, EH, layerPos) {
+  function prepareExportSurface(maxSide) {
+    const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
+    let EW, EH;
+    if (aspect >= 1) {
+      EW = maxSide;
+      EH = Math.max(2, Math.round(maxSide / aspect));
+    } else {
+      EH = maxSide;
+      EW = Math.max(2, Math.round(maxSide * aspect));
+    }
+    EW -= EW % 2;
+    EH -= EH % 2;
+    EW = Math.max(64, EW);
+    EH = Math.max(64, EH);
+    const out = document.createElement("canvas");
+    out.width = EW;
+    out.height = EH;
+    const ctx = out.getContext("2d", { alpha: false, willReadFrequently: true });
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    return { out, ctx, EW, EH };
+  }
+
+  function exportBaseCamera() {
+    const cam = state.camera;
+    return {
+      yaw: cam.yaw,
+      pitch: -0.10,
+      dist: Math.max(cam.baseDist * 1.16, 3.4),
+    };
+  }
+
+  function captureExportSnapshot() {
+    return {
+      layerPos: state.layerPos,
+      playing: state.playing,
+      direction: state.direction,
+      hold: state.hold,
+      time: state.time,
+      tideMix: state.tideMix,
+      epsEff: state.epsEff,
+      mouseInside: state.mouse.inside,
+      forceGeom: state.forceGeom,
+      forceBetti: state.forceBetti,
+      camera: {
+        yaw: state.camera.yaw,
+        pitch: state.camera.pitch,
+        dist: state.camera.dist,
+        targetYaw: state.camera.targetYaw,
+        targetPitch: state.camera.targetPitch,
+        targetDist: state.camera.targetDist,
+      },
+    };
+  }
+
+  function restoreExportSnapshot(snap) {
+    state.exporting = false;
+    state.layerPos = snap.layerPos;
+    state.playing = snap.playing;
+    state.direction = snap.direction;
+    state.hold = snap.hold;
+    state.time = snap.time;
+    state.tideMix = snap.tideMix;
+    state.epsEff = snap.epsEff;
+    state.mouse.inside = snap.mouseInside;
+    state.forceGeom = true;
+    state.forceBetti = true;
+    state.lastLayerPos = null;
+    state.lastEpsEff = null;
+    Object.assign(state.camera, snap.camera);
+    updatePlayButton();
+    updateStageUI(true);
+  }
+
+  function applyExportFrame(layerPos, timeSec, baseCam, orbitP) {
+    const S = state.S;
+    const p = clamp(orbitP, 0, 1);
+    state.layerPos = clamp(layerPos, 0, Math.max(0, S - 1));
+    state.time = timeSec;
+    state.tideMix = state.toggles.tide ? 1 : 0;
+    const breath = state.toggles.breath ? 1 + 0.055 * Math.sin(timeSec * 0.82) : 1;
+    state.epsEff = clamp(state.epsBase * breath, 0, state.dmax);
+    state.coords = interpolateCoords(state.layerPos);
+    state.forceGeom = false;
+    state.forceBetti = false;
+    const cam = state.camera;
+    cam.yaw = baseCam.yaw + 0.16 * p;
+    cam.targetYaw = cam.yaw;
+    cam.pitch = baseCam.pitch;
+    cam.targetPitch = baseCam.pitch;
+    cam.dist = baseCam.dist;
+    cam.targetDist = baseCam.dist;
+    updateStageUI(true);
+    rebuildGeometry(performance.now());
+    return cameraMatrices();
+  }
+
+  function drawExportCaption(ctx, EW, EH, layerPos) {
     const cx = EW / 2;
     const eyebrow = stageEyebrow(state.data);
     const title = exportLayerTitle(layerPos);
-    const eyebrowPx = Math.max(8, Math.round(EW * 0.0115));
-    const titlePx = Math.max(20, Math.round(EW * 0.042));
-    const haloRadius = Math.max(EW * 0.46, 240);
-    const grad = ctx.createRadialGradient(cx, 44, 0, cx, 44, haloRadius);
-    grad.addColorStop(0, "rgba(2,7,13,0.78)");
-    grad.addColorStop(0.55, "rgba(2,7,13,0.36)");
+    const eyebrowPx = clamp(Math.round(EW * 0.0085), 9, 11);
+    const titlePx = clamp(Math.round(EW * 0.024), 21, 32);
+    const haloRadius = Math.max(EW * 0.34, 220);
+    const grad = ctx.createRadialGradient(cx, 38, 0, cx, 38, haloRadius);
+    grad.addColorStop(0, "rgba(2,7,13,0.66)");
+    grad.addColorStop(0.55, "rgba(2,7,13,0.28)");
     grad.addColorStop(1, "rgba(2,7,13,0)");
     ctx.save();
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, EW, Math.min(EH * 0.4, 180));
+    ctx.fillRect(0, 0, EW, Math.min(EH * 0.34, 150));
     ctx.textAlign = "center";
     ctx.textBaseline = "alphabetic";
     ctx.font = `600 ${eyebrowPx}px "SFMono-Regular","JetBrains Mono",ui-monospace,Menlo,Consolas,monospace`;
-    ctx.fillStyle = "rgba(160,222,236,0.80)";
-    ctx.fillText(eyebrow.length > 54 ? eyebrow.slice(0, 53) + "…" : eyebrow, cx, 24 + eyebrowPx);
+    ctx.fillStyle = "rgba(160,222,236,0.70)";
+    ctx.fillText(eyebrow.length > 54 ? eyebrow.slice(0, 53) + "…" : eyebrow, cx, 22 + eyebrowPx);
     ctx.font = `italic 400 ${titlePx}px "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif`;
-    ctx.shadowColor = "rgba(0,0,0,0.62)";
-    ctx.shadowBlur = 16;
-    ctx.fillStyle = "rgba(245,252,253,0.98)";
-    const titleY = 24 + eyebrowPx + titlePx * 1.12;
+    ctx.shadowColor = "rgba(0,0,0,0.58)";
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = "rgba(243,251,253,0.94)";
+    const titleY = 22 + eyebrowPx + titlePx * 1.08;
     ctx.fillText(title, cx, titleY);
     ctx.restore();
     return Math.ceil(titleY + 8);
   }
 
-  function drawGifLabels(ctx, cam, EW, EH, captionBottom) {
+  function drawExportLabels(ctx, cam, EW, EH, captionBottom) {
     if (!state.toggles.labels) return 0;
     const W = window.innerWidth, H = window.innerHeight;
     const sx = EW / W, sy = EH / H;
     const T = state.T;
-    const fontPx = clamp(Math.round(EW / 68), 10, 14);
+    const fontPx = clamp(Math.round(EW / 95), 9, 12);
     ctx.save();
     ctx.font = `600 ${fontPx}px "SFMono-Regular","JetBrains Mono",ui-monospace,Menlo,Consolas,monospace`;
     ctx.textBaseline = "middle";
     ctx.textAlign = "left";
-    const padX = Math.max(5, Math.round(fontPx * 0.52));
-    const dot = Math.max(4, Math.round(fontPx * 0.42));
+    const padX = Math.max(4, Math.round(fontPx * 0.5));
+    const dot = Math.max(3, Math.round(fontPx * 0.34));
     const gap = Math.max(4, Math.round(fontPx * 0.36));
-    const h = Math.round(fontPx * 1.62);
-    const placed = [{ x: EW * 0.14, y: 0, w: EW * 0.72, h: captionBottom }];
+    const h = Math.round(fontPx * 1.6);
+    const placed = [{ x: EW * 0.16, y: 0, w: EW * 0.68, h: captionBottom }];
     const items = [];
     for (let i = 0; i < T; i++) {
       const p = tidePointArr(state.coords, i);
@@ -6498,7 +6730,7 @@ void main() {
       items.push({ i, text, x: pr.x * sx, y: pr.y * sy, w, color: cssRgb(state.tokenColors[i], 1) });
     }
     items.sort((a, b) => a.y - b.y);
-    const margin = 4;
+    const margin = 5;
     const overlapArea = (r) => {
       let area = 0;
       for (const p of placed) {
@@ -6509,18 +6741,22 @@ void main() {
       return area;
     };
     for (const it of items) {
-      const lift = Math.max(11, Math.round(fontPx * 0.95));
-      const off = Math.max(7, Math.round(fontPx * 0.6));
+      const lift = Math.max(14, Math.round(fontPx * 1.35));
+      const side = Math.max(12, Math.round(fontPx * 1.2));
       const cands = [
         [it.x - it.w / 2, it.y - lift - h],
         [it.x - it.w / 2, it.y + lift],
-        [it.x + off, it.y - h / 2],
-        [it.x - off - it.w, it.y - h / 2],
-        [it.x - it.w / 2 - it.w * 0.38, it.y - lift - h * 0.35],
-        [it.x - it.w / 2 + it.w * 0.38, it.y - lift - h * 0.35],
-        [it.x - it.w / 2 - it.w * 0.52, it.y + lift * 0.55],
-        [it.x - it.w / 2 + it.w * 0.52, it.y + lift * 0.55],
+        [it.x + side, it.y - h / 2],
+        [it.x - side - it.w, it.y - h / 2],
+        [it.x - it.w / 2 - it.w * 0.5, it.y - lift - h * 0.2],
+        [it.x - it.w / 2 + it.w * 0.5, it.y - lift - h * 0.2],
+        [it.x - it.w / 2 - it.w * 0.65, it.y + lift * 0.7],
+        [it.x - it.w / 2 + it.w * 0.65, it.y + lift * 0.7],
+        [it.x - it.w / 2, it.y - lift * 1.8 - h],
+        [it.x - it.w / 2, it.y + lift * 1.8],
       ];
+      const preferredX = it.x - it.w / 2 + (it.x - EW / 2) * 0.075;
+      const preferredY = it.y - lift - h + (it.y - EH * 0.53) * 0.075;
       let best = null;
       let bestScore = Infinity;
       for (const [cx0, cy0] of cands) {
@@ -6530,8 +6766,6 @@ void main() {
           w: it.w,
           h,
         };
-        const preferredX = it.x - it.w / 2;
-        const preferredY = it.y - lift - h;
         const score = overlapArea(r) + Math.abs(r.x - preferredX) * 0.02 + Math.abs(r.y - preferredY) * 0.02;
         if (score < bestScore) {
           bestScore = score;
@@ -6541,29 +6775,99 @@ void main() {
       }
       if (!best) continue;
       placed.push(best);
+      const lx = clamp(it.x, best.x + 3, best.x + best.w - 3);
+      const ly = clamp(it.y, best.y + 3, best.y + best.h - 3);
+      const dist = Math.hypot(it.x - lx, it.y - ly);
+      if (dist > fontPx * 1.1) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(it.x, it.y);
+        ctx.lineTo(lx, ly);
+        ctx.strokeStyle = "rgba(172,232,246,0.24)";
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+        ctx.restore();
+      }
       ctx.save();
-      ctx.shadowColor = "rgba(0,0,0,0.36)";
-      ctx.shadowBlur = 8;
-      ctx.shadowOffsetY = 2;
-      roundRectPath(ctx, best.x, best.y, best.w, h, Math.min(7, h * 0.38));
-      ctx.fillStyle = "rgba(3,10,18,0.80)";
+      ctx.shadowColor = "rgba(0,0,0,0.28)";
+      ctx.shadowBlur = 6;
+      ctx.shadowOffsetY = 1.5;
+      roundRectPath(ctx, best.x, best.y, best.w, h, Math.min(6, h * 0.36));
+      ctx.fillStyle = "rgba(3,10,18,0.64)";
       ctx.fill();
       ctx.shadowColor = "transparent";
       ctx.shadowBlur = 0;
       ctx.shadowOffsetY = 0;
       ctx.lineWidth = 1;
-      ctx.strokeStyle = "rgba(156,220,240,0.28)";
+      ctx.strokeStyle = "rgba(156,220,240,0.16)";
       ctx.stroke();
       ctx.beginPath();
       ctx.arc(best.x + padX + dot / 2, best.y + h / 2, dot / 2, 0, Math.PI * 2);
       ctx.fillStyle = it.color;
       ctx.fill();
-      ctx.fillStyle = "rgba(240,251,253,0.97)";
+      ctx.fillStyle = "rgba(233,247,250,0.93)";
       ctx.fillText(it.text, best.x + padX + dot + gap, best.y + h / 2 + 0.5);
       ctx.restore();
     }
     ctx.restore();
     return items.length;
+  }
+
+  function drawExportCanvas(ctx, EW, EH, layerPos, cam) {
+    ctx.drawImage(canvas, 0, 0, EW, EH);
+    const captionBottom = drawExportCaption(ctx, EW, EH, layerPos);
+    return drawExportLabels(ctx, cam, EW, EH, captionBottom);
+  }
+
+  function pickVideoMime() {
+    if (typeof MediaRecorder === "undefined" || typeof HTMLCanvasElement.prototype.captureStream !== "function") return null;
+    const candidates = [
+      "video/webm;codecs=vp9",
+      "video/webm;codecs=vp8",
+      "video/webm",
+      "video/mp4;codecs=avc1.42E01E",
+      "video/mp4",
+    ];
+    for (const mime of candidates) {
+      try {
+        if (MediaRecorder.isTypeSupported(mime)) return mime;
+      } catch (err) {
+        void err;
+      }
+    }
+    return null;
+  }
+
+  function closeExportMenu() {
+    const menu = $("#exportMenu");
+    const btn = $("#exportBtn");
+    if (menu) menu.hidden = true;
+    if (btn) btn.setAttribute("aria-expanded", "false");
+  }
+
+  function toggleExportMenu() {
+    if (state.exporting || state.loading || state.reprojecting) return;
+    const menu = $("#exportMenu");
+    const btn = $("#exportBtn");
+    if (!menu || !btn) return;
+    const open = menu.hidden;
+    menu.hidden = !open;
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) {
+      const first = menu.querySelector(".export-option");
+      if (first) first.focus({ preventScroll: true });
+    }
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 20000);
   }
 
   async function exportGif() {
@@ -6572,101 +6876,84 @@ void main() {
       showToast("Kein Manifold-View vorhanden, der exportiert werden könnte.", "error");
       return false;
     }
+    if (typeof GIFLib === "undefined") {
+      showToast("GIF-Encoder ist nicht geladen.", "error");
+      return false;
+    }
     const gl = state.gl;
     state.exporting = true;
-    const gifBtn = $("#gifBtn");
-    if (gifBtn) gifBtn.disabled = true;
-    const snap = {
-      layerPos: state.layerPos,
-      playing: state.playing,
-      direction: state.direction,
-      hold: state.hold,
-      time: state.time,
-      tideMix: state.tideMix,
-      epsEff: state.epsEff,
-      mouseInside: state.mouse.inside,
-      forceGeom: state.forceGeom,
-      forceBetti: state.forceBetti,
-    };
+    const exportBtn = $("#exportBtn");
+    if (exportBtn) exportBtn.disabled = true;
+    const snap = captureExportSnapshot();
     state.playing = false;
     state.mouse.inside = false;
     state.hover = -1;
     state.direction = 1;
 
     const plan = exportFramePlan();
-    const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
-    const maxSide = 800;
-    let EW, EH;
-    if (aspect >= 1) {
-      EW = maxSide;
-      EH = Math.max(2, Math.round(maxSide / aspect));
-    } else {
-      EH = maxSide;
-      EW = Math.max(2, Math.round(maxSide * aspect));
-    }
-    EW -= EW % 2;
-    EH -= EH % 2;
-    const out = document.createElement("canvas");
-    out.width = EW;
-    out.height = EH;
-    const ctx = out.getContext("2d", { alpha: false, willReadFrequently: true });
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
-
+    const { ctx, EW, EH } = prepareExportSurface(960);
     showLoader({
       eyebrow: "MANTA · GIF-Export",
       title: "Der Flug wird gewebt",
-      initialMessage: "Rendere Frames aus dem aktuellen View …",
-      note: `${EW}×${EH} · ${plan.total} Frames · 12,5 fps · Labels ${state.toggles.labels ? "an" : "aus"}`,
+      initialMessage: "Baue Farbpalette aus mehreren Schichten …",
+      note: `GIF · ${EW}×${EH} · ${plan.total} Frames · 20 fps · 256 Farben · Labels ${state.toggles.labels ? "an" : "aus"}`,
     });
-    updateLoaderProgress({ stage: "gif", message: "Rendere Frames aus dem aktuellen View …", progress: 0.02 });
+    updateLoaderProgress({ stage: "gif", message: "Baue Farbpalette aus mehreren Schichten …", progress: 0.02 });
 
+    const baseCam = exportBaseCamera();
+    const baseTime = state.time;
     let gif = null;
     let palette = null;
     let framesEncoded = 0;
-    let error = null;
     let bytes = null;
-    const baseTime = state.time;
+    let error = null;
     try {
       await new Promise((resolve) => requestAnimationFrame(resolve));
-      for (let k = 0; k < plan.total; k++) {
-        const moveP = Math.min(1, k / Math.max(1, plan.move - 1));
-        const layerPos = (state.S - 1) * sstep(0, 1, moveP);
-        state.layerPos = layerPos;
-        state.time = baseTime + k / plan.fps;
-        state.tideMix = state.toggles.tide ? 1 : 0;
-        const breath = state.toggles.breath ? 1 + 0.055 * Math.sin(state.time * 0.82) : 1;
-        state.epsEff = clamp(state.epsBase * breath, 0, state.dmax);
-        state.coords = interpolateCoords(state.layerPos);
-        state.forceGeom = false;
-        state.forceBetti = false;
-        updateStageUI(true);
-        rebuildGeometry(performance.now());
-        const cam = cameraMatrices();
+      const sampleFrames = 4;
+      const perFrameSamples = Math.floor((EW * EH) / 8);
+      const samples = new Uint8Array(perFrameSamples * sampleFrames * 4);
+      let sampleOffset = 0;
+      for (let si = 0; si < sampleFrames; si++) {
+        const f = si / (sampleFrames - 1);
+        const ep = sstep(0, 1, f);
+        const layerPos = (state.S - 1) * ep;
+        const timeSec = baseTime + f * (plan.move / plan.fps);
+        const cam = applyExportFrame(layerPos, timeSec, baseCam, ep);
         renderFrame(cam);
         gl.finish();
-        ctx.drawImage(canvas, 0, 0, EW, EH);
-        const captionBottom = drawGifCaption(ctx, EW, EH, layerPos);
-        drawGifLabels(ctx, cam, EW, EH, captionBottom);
+        drawExportCanvas(ctx, EW, EH, layerPos, cam);
         const rgba = ctx.getImageData(0, 0, EW, EH).data;
-        if (!palette) {
-          const count = Math.floor((EW * EH) / 4);
-          const sample = new Uint8Array(count * 4);
-          let si = 0;
-          for (let pi = 0; pi < EW * EH; pi += 4) {
-            const o = pi * 4;
-            sample[si++] = rgba[o];
-            sample[si++] = rgba[o + 1];
-            sample[si++] = rgba[o + 2];
-            sample[si++] = rgba[o + 3];
-          }
-          palette = GIFLib.quantize(sample, 128, { format: "rgb565" });
-          for (const c of GIF_ANCHORS) {
-            if (palette.length >= 256) break;
-            if (!palette.some((p) => p[0] === c[0] && p[1] === c[1] && p[2] === c[2])) palette.push(c.slice());
-          }
-          gif = GIFLib.GIFEncoder();
+        for (let pi = 0; pi < EW * EH && sampleOffset < samples.length - 3; pi += 8) {
+          const o = pi * 4;
+          samples[sampleOffset++] = rgba[o];
+          samples[sampleOffset++] = rgba[o + 1];
+          samples[sampleOffset++] = rgba[o + 2];
+          samples[sampleOffset++] = rgba[o + 3];
         }
+        updateLoaderProgress({
+          stage: "gif",
+          message: `Baue Farbpalette aus Schicht ${si + 1} / ${sampleFrames} …`,
+          progress: 0.02 + (0.12 * (si + 1)) / sampleFrames,
+        });
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+      palette = GIFLib.quantize(samples.subarray(0, sampleOffset), 236, { format: "rgb565" });
+      for (const c of GIF_ANCHORS) {
+        if (palette.length >= 256) break;
+        if (!palette.some((p) => p[0] === c[0] && p[1] === c[1] && p[2] === c[2])) palette.push(c.slice());
+      }
+      gif = GIFLib.GIFEncoder();
+
+      for (let k = 0; k < plan.total; k++) {
+        const moveP = Math.min(1, k / Math.max(1, plan.move - 1));
+        const ep = sstep(0, 1, moveP);
+        const layerPos = (state.S - 1) * ep;
+        const timeSec = baseTime + k / plan.fps;
+        const cam = applyExportFrame(layerPos, timeSec, baseCam, ep);
+        renderFrame(cam);
+        gl.finish();
+        drawExportCanvas(ctx, EW, EH, layerPos, cam);
+        const rgba = ctx.getImageData(0, 0, EW, EH).data;
         const index = GIFLib.applyPalette(rgba, palette, "rgb565");
         if (k === 0) gif.writeFrame(index, EW, EH, { palette, delay: plan.delay, repeat: 0 });
         else gif.writeFrame(index, EW, EH, { delay: plan.delay });
@@ -6675,7 +6962,7 @@ void main() {
           updateLoaderProgress({
             stage: "gif",
             message: `Rendere Frame ${k + 1} / ${plan.total} …`,
-            progress: 0.03 + (0.9 * (k + 1)) / plan.total,
+            progress: 0.14 + (0.84 * (k + 1)) / plan.total,
           });
           await new Promise((resolve) => setTimeout(resolve, 0));
         }
@@ -6683,48 +6970,31 @@ void main() {
       }
       gif.finish();
       bytes = gif.bytes();
-      updateLoaderProgress({ stage: "gif", message: "GIF wird fertiggestellt …", progress: 0.97 });
+      updateLoaderProgress({ stage: "gif", message: "GIF wird fertiggestellt …", progress: 0.99 });
       const blob = new Blob([bytes], { type: "image/gif" });
       const modelId = String((state.data.model && state.data.model.id) || "model").replace(/[^a-zA-Z0-9]+/g, "-");
       const filename = `manta_${modelId}_seed${state.data.seed}_${state.data.reduction}.gif`;
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 15000);
+      downloadBlob(blob, filename);
       state.lastGifInfo = {
+        format: "gif",
+        mime: "image/gif",
         filename,
         bytes: bytes.length,
         width: EW,
         height: EH,
         frames: framesEncoded,
+        fps: plan.fps,
         labels: state.toggles.labels,
         durationMs: framesEncoded * plan.delay,
       };
       window.__MANTA_LAST_GIF__ = state.lastGifInfo;
+      window.__MANTA_LAST_EXPORT__ = state.lastGifInfo;
     } catch (err) {
       error = err;
       console.error(err);
     } finally {
-      state.exporting = false;
-      state.layerPos = snap.layerPos;
-      state.playing = snap.playing;
-      state.direction = snap.direction;
-      state.hold = snap.hold;
-      state.time = snap.time;
-      state.tideMix = snap.tideMix;
-      state.epsEff = snap.epsEff;
-      state.mouse.inside = snap.mouseInside;
-      state.forceGeom = true;
-      state.forceBetti = true;
-      state.lastLayerPos = null;
-      state.lastEpsEff = null;
-      if (gifBtn) gifBtn.disabled = false;
-      updatePlayButton();
-      updateStageUI(true);
+      restoreExportSnapshot(snap);
+      if (exportBtn) exportBtn.disabled = false;
       hideLoader();
       if (error) {
         showToast("GIF-Export fehlgeschlagen: " + (error && error.message ? error.message : String(error)), "error", 15000);
@@ -6732,6 +7002,163 @@ void main() {
         const info = state.lastGifInfo;
         showToast(
           `GIF exportiert: ${info.filename} · ${info.width}×${info.height} · ${info.frames} Frames · ${(info.bytes / 1048576).toFixed(1)} MB`,
+          "info",
+          9000
+        );
+      }
+    }
+    return !error;
+  }
+
+  async function exportVideo() {
+    if (state.exporting || state.loading || state.reprojecting) return false;
+    if (!state.data || !state.gl) {
+      showToast("Kein Manifold-View vorhanden, der exportiert werden könnte.", "error");
+      return false;
+    }
+    const mime = pickVideoMime();
+    if (!mime) {
+      showToast("Dieser Browser kann kein Video aufnehmen. Nutze den GIF-Export.", "error", 12000);
+      return false;
+    }
+    const gl = state.gl;
+    state.exporting = true;
+    const exportBtn = $("#exportBtn");
+    if (exportBtn) exportBtn.disabled = true;
+    const snap = captureExportSnapshot();
+    state.playing = false;
+    state.mouse.inside = false;
+    state.hover = -1;
+    state.direction = 1;
+
+    const { out, ctx, EW, EH } = prepareExportSurface(1280);
+    out.style.cssText = "position:fixed;left:-10000px;top:0;pointer-events:none;opacity:0;";
+    document.body.appendChild(out);
+    showLoader({
+      eyebrow: "MANTA · Video-Export",
+      title: "Der Flug wird gewebt",
+      initialMessage: "Starte Videoaufnahme des Manifolds …",
+      note: `Video · ${EW}×${EH} · 30 fps · Truecolor · Labels ${state.toggles.labels ? "an" : "aus"}`,
+    });
+    updateLoaderProgress({ stage: "video", message: "Starte Videoaufnahme des Manifolds …", progress: 0.02 });
+
+    let recorder = null;
+    let stream = null;
+    let track = null;
+    let error = null;
+    let info = null;
+    const chunks = [];
+    try {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      stream = out.captureStream(30);
+      track = stream.getVideoTracks()[0];
+      const manualFrames = track && typeof track.requestFrame === "function";
+      try {
+        recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 9_000_000 });
+      } catch (err) {
+        void err;
+        recorder = new MediaRecorder(stream, { mimeType: mime });
+      }
+      const stopped = new Promise((resolve, reject) => {
+        recorder.onstop = () => resolve();
+        recorder.onerror = (ev) => reject((ev && ev.error) || new Error("MediaRecorder-Fehler"));
+      });
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size) chunks.push(ev.data);
+      };
+      recorder.start(250);
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+
+      const S = state.S;
+      const layersPerSec = state.speed * Math.max(0.85, (S - 1) / 12);
+      const natural = S > 1 ? (S - 1) / Math.max(layersPerSec, 1e-3) + 0.6 : 2.2;
+      const durationMs = clamp(natural * 1000, 5200, 7200);
+      const holdMs = 650;
+      const totalMs = durationMs + holdMs;
+      const baseCam = exportBaseCamera();
+      const baseTime = state.time;
+      const t0 = performance.now();
+      let framesDrawn = 0;
+      let lastUi = 0;
+      while (true) {
+        const elapsed = performance.now() - t0;
+        const p = clamp(elapsed / durationMs, 0, 1);
+        const ep = sstep(0, 1, p);
+        const layerPos = (S - 1) * ep;
+        const timeSec = baseTime + elapsed / 1000;
+        const cam = applyExportFrame(layerPos, timeSec, baseCam, ep);
+        renderFrame(cam);
+        gl.finish();
+        drawExportCanvas(ctx, EW, EH, layerPos, cam);
+        if (manualFrames) {
+          try {
+            track.requestFrame();
+          } catch (err) {
+            void err;
+          }
+        }
+        framesDrawn++;
+        if (elapsed - lastUi > 200 || elapsed >= totalMs) {
+          lastUi = elapsed;
+          updateLoaderProgress({
+            stage: "video",
+            message: `Nehme Video auf · ${Math.min(elapsed, totalMs) / 1000 >= 1 ? (Math.min(elapsed, totalMs) / 1000).toFixed(1) : "0,0"} s / ${(totalMs / 1000).toFixed(1)} s · Frame ${framesDrawn}`,
+            progress: 0.03 + 0.9 * clamp(elapsed / totalMs, 0, 1),
+          });
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        }
+        if (elapsed >= totalMs) break;
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+      updateLoaderProgress({ stage: "video", message: "Video wird finalisiert …", progress: 0.97 });
+      recorder.stop();
+      await stopped;
+      const baseMime = mime.split(";")[0] || "video/webm";
+      const blob = new Blob(chunks, { type: baseMime });
+      if (!blob.size) throw new Error("Der Browser lieferte keine Videodaten.");
+      const ext = baseMime.startsWith("video/mp4") ? "mp4" : "webm";
+      const modelId = String((state.data.model && state.data.model.id) || "model").replace(/[^a-zA-Z0-9]+/g, "-");
+      const filename = `manta_${modelId}_seed${state.data.seed}_${state.data.reduction}.${ext}`;
+      downloadBlob(blob, filename);
+      info = {
+        format: ext,
+        mime: baseMime,
+        filename,
+        bytes: blob.size,
+        width: EW,
+        height: EH,
+        frames: framesDrawn,
+        fps: 30,
+        labels: state.toggles.labels,
+        durationMs: totalMs,
+      };
+      state.lastVideoInfo = info;
+      window.__MANTA_LAST_VIDEO__ = info;
+      window.__MANTA_LAST_EXPORT__ = info;
+    } catch (err) {
+      error = err;
+      console.error(err);
+    } finally {
+      try {
+        if (recorder && recorder.state !== "inactive") recorder.stop();
+      } catch (err) {
+        void err;
+      }
+      try {
+        if (track) track.stop();
+        if (stream) stream.getTracks().forEach((t) => t.stop());
+      } catch (err) {
+        void err;
+      }
+      if (out.parentNode) out.parentNode.removeChild(out);
+      restoreExportSnapshot(snap);
+      if (exportBtn) exportBtn.disabled = false;
+      hideLoader();
+      if (error) {
+        showToast("Video-Export fehlgeschlagen: " + (error && error.message ? error.message : String(error)), "error", 15000);
+      } else if (info) {
+        showToast(
+          `Video exportiert: ${info.filename} · ${info.width}×${info.height} · ${(info.bytes / 1048576).toFixed(1)} MB · ${info.format.toUpperCase()} (Truecolor)`,
           "info",
           9000
         );

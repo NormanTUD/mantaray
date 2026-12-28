@@ -181,8 +181,9 @@ def main() -> int:
             print("wrote 02_research_real.png")
 
             if os.environ.get("MANTA_CAPTURE_GIF", "1") != "0":
-                with page.expect_download(timeout=300000) as dl:
-                    js_click(page, "#gifBtn")
+                js_click(page, "#exportBtn")
+                with page.expect_download(timeout=360000) as dl:
+                    js_click(page, "#exportGifBtn")
                 gif_path = OUT / "05_manifold_real.gif"
                 dl.value.save_as(str(gif_path))
                 info = page.evaluate("window.__MANTA_LAST_GIF__ || null")
