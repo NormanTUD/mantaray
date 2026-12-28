@@ -4049,7 +4049,7 @@ input[type="number"] {
     </button>
     <button type="button" id="exportGifBtn" class="export-option" role="menuitem">
       <span class="export-opt-title"><span class="export-badge alt">Kompatibel</span> GIF · 256 Farben</span>
-      <span class="export-opt-sub">960 px · 20 fps · Globalpalette · ohne Dithering</span>
+      <span class="export-opt-sub">960 px · 20 fps · bis 132 Frames · 256 Farben · ohne Dithering</span>
     </button>
     <div class="export-menu-note">Beide Exporte übernehmen Labels, Flügel, Kanten und Gezeiten aus dem aktuellen View. Der Flug geht vom Embedding bis zur letzten Schicht.</div>
   </div>
@@ -6545,13 +6545,8 @@ void main() {
 
   function exportLayerTitle(pos) {
     if (!state.data) return "";
-    const S = state.S;
-    const p = clamp(pos, 0, S - 1);
-    let i = Math.floor(p);
-    if (i >= S - 1) return layerNameAt(S - 1);
-    const u = p - i;
-    if (u < 0.015) return layerNameAt(i);
-    return `${layerNameAt(i)} → ${layerNameAt(i + 1)}`;
+    const nearest = clamp(Math.round(pos), 0, state.S - 1);
+    return layerNameAt(nearest);
   }
 
   function exportFramePlan() {
@@ -6561,9 +6556,9 @@ void main() {
     if (S <= 1) return { total: 1, move: 1, hold: 0, fps, delay };
     const layersPerSec = state.speed * Math.max(0.85, (S - 1) / 12);
     const natural = (S - 1) / Math.max(layersPerSec, 1e-3) + 0.55;
-    const total = clamp(Math.round(natural * fps), 40, 92);
-    const hold = Math.min(6, Math.max(2, Math.round(total * 0.07)));
-    const move = Math.max(20, total - hold);
+    const total = clamp(Math.round(natural * fps), 56, 132);
+    const hold = Math.min(10, Math.max(3, Math.round(total * 0.08)));
+    const move = Math.max(24, total - hold);
     return { total: move + hold, move, hold, fps, delay };
   }
 

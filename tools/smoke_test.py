@@ -163,6 +163,38 @@ def main() -> int:
                 print("PAGE ERRORS:", errors)
             page.close()
 
+            # ---- mobile layout ----
+            mob = ctx.new_page()
+            mob.set_viewport_size({"width": 390, "height": 844})
+            mob.goto(f"http://127.0.0.1:{DEMO_PORT}/", wait_until="domcontentloaded")
+            wait_ready(mob, "Synthetischer Kontrollfall")
+            mob.wait_for_timeout(450)
+            mob_checks = mob.evaluate(
+                """() => {
+                  const r = (sel) => { const b = document.querySelector(sel).getBoundingClientRect(); return [Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height)]; };
+                  return {
+                    overflow: document.documentElement.scrollWidth - window.innerWidth,
+                    transport: r('#transport'), exportBtn: r('#exportBtn'), stage: r('#stageHead'),
+                    labels: [...document.querySelectorAll('.token-label')].filter(e => !e.classList.contains('is-hidden')).length,
+                    title: document.querySelector('#stageTitle').textContent,
+                  };
+                }"""
+            )
+            js_click(mob, "#toggleRight")
+            mob.wait_for_timeout(450)
+            mob_checks["rightPanelOpen"] = mob.locator("#rightPanel").evaluate("el => el.classList.contains('is-open')")
+            js_click(mob, "[data-close-panel=\"rightPanel\"]")
+            mob.wait_for_timeout(350)
+            mob_checks["rightPanelClosed"] = not mob.locator("#rightPanel").evaluate("el => el.classList.contains('is-open')")
+            print("MOBILE CHECKS:")
+            print(json.dumps(mob_checks, ensure_ascii=False, indent=2))
+            ok = ok and mob_checks["overflow"] <= 0
+            ok = ok and mob_checks["transport"][1] + mob_checks["transport"][3] <= 844
+            ok = ok and mob_checks["exportBtn"][0] + mob_checks["exportBtn"][2] <= 390
+            ok = ok and mob_checks["labels"] > 0
+            ok = ok and mob_checks["rightPanelOpen"] and mob_checks["rightPanelClosed"]
+            mob.close()
+
             # ---- real model + reprojection ----
             if real_python:
                 page = ctx.new_page()

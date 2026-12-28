@@ -30,7 +30,7 @@ erste Ansicht ist immer ein **echtes Modell**, kein gestelltes Bild.
 Dieses GIF wurde direkt aus der Website exportiert – über **Export → GIF** in der
 Transportleiste (Taste `G` öffnet das Menü), aus einem echten DistilGPT-2-Lauf, mit
 eingebrannten Token-Labels und Schicht-Caption. Der Export läuft vollständig lokal im
-Browser: 960 × 600 px, 20 fps, bis zu 92 Frames, 256er-Globalpalette ohne Dithering,
+Browser: 960 × 600 px, 20 fps, bis zu 132 Frames, 256er-Globalpalette ohne Dithering,
 sanfte Kamera-Drehung und mehr Rand für Manifold und Labels.
 
 <p align="center">
@@ -63,7 +63,7 @@ sanfte Kamera-Drehung und mehr Rand für Manifold und Labels.
   Valeriani et al. 2023, nostalgebraist 2020) als Kontextkarten im Panel.
 - **Export als Video oder GIF.** **Video** liefert Truecolor mit 30 fps (WebM/MP4 über
   `MediaRecorder`, 1280 px lange Kante, smooth auf hardwarebeschleunigten Browsern);
-  **GIF** liefert 960 × 600 px, 20 fps und eine 256er-Globalpalette ohne Dithering – mit
+  **GIF** liefert 960 × 600 px, 20 fps, bis zu 132 Frames und eine 256er-Globalpalette ohne Dithering – mit
   Labels, Schicht-Caption, Grid und Manifold, so wie im Browser.
 - **Synthetischer Kontrollfall.** Ein deterministischer Flügel aus Seed + Prompt, ohne
   Gewichte, ohne Download – als Nullvergleich und für den `--demo`-Modus.
@@ -114,7 +114,7 @@ geladen und danach im Speicher gehalten. Der Browser öffnet sich automatisch; m
      Der Browser nimmt den View in Echtzeit über `MediaRecorder` auf (VP9/VP8, sonst
      H.264/MP4, falls verfügbar). Auf hardwarebeschleunigten Browsern ist das der
      smoothste Export; er hat keine 256-Farben-Grenze.
-   - **GIF · 256 Farben** – 960 × 600 px, 20 fps, bis zu 92 Frames, 256er-Globalpalette
+   - **GIF · 256 Farben** – 960 × 600 px, 20 fps, bis zu 132 Frames, 256er-Globalpalette
      aus vier Schichten, ohne Dithering. Universell kompatibel, aber naturgemäß auf 256
      Farben begrenzt.
 4. Beide Exporte rendern den Flug vom Embedding bis zur letzten Schicht, brennen Labels
