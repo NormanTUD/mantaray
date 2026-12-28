@@ -1,0 +1,237 @@
+<canvas id="gl" aria-label="3D-Visualisierung des Vietoris-Rips-Komplexes"></canvas>
+<div id="labels" class="labels" aria-hidden="true"></div>
+
+<header class="brand">
+  <svg class="brand-mark" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="brandGrad" x1="6" y1="12" x2="58" y2="54" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#67f4df"/>
+        <stop offset="0.55" stop-color="#938cff"/>
+        <stop offset="1" stop-color="#ff8fa8"/>
+      </linearGradient>
+      <radialGradient id="brandFill" cx="0.5" cy="0.45" r="0.55">
+        <stop offset="0" stop-color="#67f4df" stop-opacity="0.2"/>
+        <stop offset="1" stop-color="#938cff" stop-opacity="0.02"/>
+      </radialGradient>
+    </defs>
+    <path d="M32 11C37 20 46 24 58 25C50 30 43 34 38 44C35 50 33 52 32 54C31 52 29 50 26 44C21 34 14 30 6 25C18 24 27 20 32 11Z" fill="url(#brandFill)" stroke="url(#brandGrad)" stroke-width="1.7" stroke-linejoin="round"/>
+    <path d="M32 16L32 51M23.5 27.5C26.5 33.5 29 36 32 36C35 36 37.5 33.5 40.5 27.5" stroke="url(#brandGrad)" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/>
+    <circle cx="32" cy="36" r="1.7" fill="#dffdf8"/>
+  </svg>
+  <div class="brand-text">
+    <h1>MANTA</h1>
+    <p class="brand-tagline">Ein lebender Atlas der Transformergeometrie</p>
+  </div>
+</header>
+
+<div class="drawer-toggles" role="group" aria-label="Panels öffnen">
+  <button type="button" class="drawer-btn glass" id="toggleLeft" aria-controls="leftPanel" aria-expanded="false">Präparat</button>
+  <button type="button" class="drawer-btn glass" id="toggleRight" aria-controls="rightPanel" aria-expanded="false">Notizen</button>
+</div>
+
+<div class="stage-head" id="stageHead">
+  <div class="stage-eyebrow" id="stageEyebrow">MANTA · öffnet die Tiefe</div>
+  <h2 class="stage-title" id="stageTitle">Ein Satz wird zur Fläche</h2>
+  <div class="stage-sub" id="stageSub">Punkte · Kanten · Dreiecke · Zentrum fixiert</div>
+</div>
+
+<aside class="panel left glass" id="leftPanel" aria-label="Präparat und Steuerung">
+  <button type="button" class="panel-close" data-close-panel="leftPanel" aria-label="Panel schließen">×</button>
+  <div class="panel-scroll">
+    <div class="panel-intro">
+      <div class="eyebrow">Präparat</div>
+      <h2 class="panel-title">Was soll geformt werden?</h2>
+      <p class="panel-copy">Satz → Tokens → Punkte → Rips-Komplex, Schicht für Schicht.</p>
+    </div>
+
+    <div class="field">
+      <label for="promptInput" class="field-label"><span>Prompt</span><span class="field-hint">6–32 Tokens · Englisch passt zu kleinen Modellen</span></label>
+      <textarea id="promptInput" maxlength="600" spellcheck="false" autocomplete="off" placeholder="Schreibe einen Satz …"></textarea>
+      <div class="prompt-chips" id="promptChips"></div>
+    </div>
+
+    <div class="field">
+      <label for="seedInput" class="field-label"><span>Seed</span><span class="field-hint">random seed</span></label>
+      <div class="seed-row">
+        <input id="seedInput" type="number" min="0" max="999999" step="1" inputmode="numeric" autocomplete="off" aria-label="Random Seed">
+        <button type="button" id="rollBtn" class="btn-secondary" title="Zufälligen Seed und Prompt ziehen">Würfeln</button>
+      </div>
+      <div class="seed-links">
+        <button type="button" id="promptFromSeed" class="text-btn">↳ Prompt aus Seed ziehen</button>
+        <span class="mini-note">Seed → Prompt, MDS, Random.</span>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="modelSelect" class="field-label"><span>Modell</span><span class="field-hint">lokal · CPU</span></label>
+      <select id="modelSelect" class="select"></select>
+      <p class="field-note" id="modelNote"></p>
+    </div>
+
+    <div class="field">
+      <label for="reductionSelect" class="field-label"><span>Projektion in 3D</span><span class="field-hint">Alignment</span></label>
+      <select id="reductionSelect" class="select"></select>
+      <p class="field-note" id="reductionNote"></p>
+    </div>
+
+    <div class="run-facts" id="runFacts"></div>
+  </div>
+  <div class="panel-cta">
+    <button type="button" id="analyzeBtn" class="analyze-btn" aria-keyshortcuts="Control+Enter Meta+Enter">
+      <span class="analyze-label">Geometrie analysieren</span>
+      <span class="analyze-sub">Strg/⌘ ↵</span>
+      <span class="btn-spinner" aria-hidden="true"></span>
+    </button>
+    <div class="left-foot">
+      <span class="pulse-dot" aria-hidden="true"></span>
+      <span>Alles lokal · CPU-freundlich · erster Lauf lädt Gewichte, danach bleibt das Modell im Speicher.</span>
+    </div>
+  </div>
+</aside>
+
+<aside class="panel right glass" id="rightPanel" aria-label="Feldnotizen und Forschung">
+  <button type="button" class="panel-close" data-close-panel="rightPanel" aria-label="Panel schließen">×</button>
+  <div class="panel-scroll">
+    <div class="right-head">
+      <div>
+        <div class="eyebrow">Feldnotizen</div>
+        <h2 class="panel-title">Geometrie, live gelesen</h2>
+      </div>
+      <span class="live-badge"><span class="live-dot" aria-hidden="true"></span>LIVE</span>
+    </div>
+    <p class="panel-copy" id="sourceLine">Vorschau · synthetischer Kontrollfall</p>
+    <p class="lede">Jede Zahl entsteht aus diesem Prompt und diesem Lauf – keine Deko-Daten. Die Literaturkarten unten sind publizierte Befunde, keine Sollwerte für dieses Modell.</p>
+
+    <section class="block" aria-labelledby="ripsTitle">
+      <div class="block-head">
+        <h3 class="block-title" id="ripsTitle">Vietoris–Rips-Komplex</h3>
+        <span class="block-meta" id="epsReadout">ε 0.000</span>
+      </div>
+      <div class="range-row">
+        <label for="epsSlider" class="range-label">ε</label>
+        <input type="range" id="epsSlider" class="range" min="0" max="1" step="0.002" value="0.5" aria-label="Rips-Schwelle epsilon">
+      </div>
+      <div class="mini-seg" id="epsPresets" role="group" aria-label="Dichte des Komplexes">
+        <button type="button" data-eps="sparse">locker</button>
+        <button type="button" data-eps="balanced" class="is-active">ausgewogen</button>
+        <button type="button" data-eps="dense">dicht</button>
+      </div>
+      <div class="betti-grid" aria-live="polite">
+        <div class="betti-cell">
+          <span class="betti-symbol">β₀</span>
+          <strong class="betti-num" id="beta0">–</strong>
+          <span class="betti-label">Inseln</span>
+        </div>
+        <div class="betti-cell">
+          <span class="betti-symbol">β₁</span>
+          <strong class="betti-num" id="beta1">–</strong>
+          <span class="betti-label">Schleifen</span>
+        </div>
+        <div class="betti-cell">
+          <span class="betti-symbol">F</span>
+          <strong class="betti-num" id="triCount">–</strong>
+          <span class="betti-label">Flächen</span>
+        </div>
+      </div>
+      <div class="counts-line" id="complexCounts">V – · E – · F –</div>
+      <p class="micro-copy">Kante bei d ≤ ε, Dreieck sobald alle drei Kanten ≤ ε. β₀ zählt verbundene Inseln, β₁ unabhängige Schleifen im 1-Skelett.</p>
+      <div class="toggle-row" id="toggleRow" role="group" aria-label="Darstellung">
+        <button type="button" class="chip-toggle is-on" data-toggle="surface" aria-pressed="true" title="Dreiecksflächen des Rips-Komplexes">Flügel</button>
+        <button type="button" class="chip-toggle is-on" data-toggle="edges" aria-pressed="true" title="Kanten der 1-Skelette">Kanten</button>
+        <button type="button" class="chip-toggle" data-toggle="labels" aria-pressed="false" title="Alle Token-Labels einblenden">Labels</button>
+        <button type="button" class="chip-toggle is-on" data-toggle="tide" aria-pressed="true" title="Sanfte Gezeiten-Welle in der Fläche">Gezeiten</button>
+        <button type="button" class="chip-toggle is-on" data-toggle="breath" aria-pressed="true" title="ε atmet langsam um ±5,5 %">Atmen</button>
+      </div>
+    </section>
+
+    <section class="block" aria-labelledby="geoTitle">
+      <div class="block-head">
+        <h3 class="block-title" id="geoTitle">Schichtgeometrie</h3>
+        <span class="block-meta">live berechnet</span>
+      </div>
+      <div class="metric-tabs" id="metricTabs" role="tablist" aria-label="Forschungsmetrik"></div>
+      <div class="chart-wrap" id="chartWrap">
+        <svg id="metricChart" class="metric-chart" role="img" aria-label="Metrik über die Schichten"></svg>
+      </div>
+      <div class="barcode-wrap" id="barcodeWrap" hidden>
+        <div class="barcode-label">H₁-Barcode · aktuelle Schicht · volle Filtration</div>
+        <div class="barcode" id="barcode"></div>
+      </div>
+      <div class="readout-row">
+        <div><span class="readout-value" id="metricValue">–</span><span class="readout-unit" id="metricUnit"></span></div>
+        <div class="readout-sub" id="metricSub"></div>
+      </div>
+      <p class="micro-copy" id="metricNote"></p>
+    </section>
+
+    <section class="block" id="nextTokenBlock" aria-labelledby="nextTitle">
+      <div class="block-head">
+        <h3 class="block-title" id="nextTitle">Nächstes Token</h3>
+        <span class="block-meta" id="nextMeta">Logits · letzte Schicht</span>
+      </div>
+      <div id="nextTokenBody"></div>
+    </section>
+
+    <section class="block" aria-labelledby="litTitle">
+      <div class="block-head">
+        <h3 class="block-title" id="litTitle">Forschungskontext</h3>
+        <span class="block-meta">publiziert</span>
+      </div>
+      <p class="micro-copy">Sechs Befunde, die den Hintergrund für die live berechneten Kurven oben bilden. Klick öffnet die Quelle.</p>
+      <div class="lit-list" id="litList"></div>
+      <details class="methods">
+        <summary>Methoden &amp; Caveats</summary>
+        <ul>
+          <li><strong>Punkte.</strong> Hidden States aller Token-Positionen (Embedding-Snapshot plus jede Schicht). Für die 3D-Geometrie werden Token-Vektoren L2-normalisiert, zentriert und pro Schicht auf RMS 1 skaliert; der Schwerpunkt jeder Schicht liegt bei (0, 0, 0) – das virtuelle Zentrum bleibt fixiert.</li>
+          <li><strong>Projektion.</strong> Shared PCA nutzt eine gemeinsame 3D-Basis über alle Schichten. PCA pro Schicht, Kernel-PCA, Isomap, MDS und Laplacian (Spectral Embedding) werden pro Schicht gefittet und per orthogonalem Procrustes an die Vorschicht ausgerichtet. Entartet ein Graph, fällt die Schicht auf PCA zurück.</li>
+          <li><strong>Topologie.</strong> Rips-Komplex mit Kante bei d ≤ ε und Dreieck, sobald alle drei Kanten ≤ ε. β₀ kommt aus Union-Find, β₁ = E − V + β₀ − rank<sub>GF(2)</sub>(∂₂). H₁-Bars entstehen aus der vollen Filtration bis zur 2-Skeleton; Tetraeder würden H₁ nicht verändern. „Atmen“ moduliert ε visuell um ±5,5 %.</li>
+          <li><strong>Forschungsmetriken.</strong> TwoNN-Intrinsic-Dimensionality (kleine N ≤ 32 → Schätzer noisy, relative Trends lesen), effektiver Rang = exp(Entropie der normierten Kovarianz-Eigenwerte), Anisotropie = mittlere paarweise Kosinusähnlichkeit der rohen Hidden States. Logit-Lens = finale Norm + Unembedding auf Zwischenschichten (nostalgebraist 2020).</li>
+          <li><strong>Grenzen.</strong> Jede 3D-Projektion verzerrt; hohe ε kollabieren den Rips-Komplex zu einem Simplex; ein Satz ist keine Population. Die Literaturwerte sind publizierte Befunde, keine auf dieses Modell kalibrierten Benchmarks.</li>
+        </ul>
+      </details>
+    </section>
+  </div>
+</aside>
+
+<div class="transport glass" id="transport" role="group" aria-label="Schicht-Morph">
+  <button type="button" id="playBtn" class="play-btn is-playing" aria-label="Play/Pause" title="Play/Pause (Leertaste)">
+    <svg class="ico ico-pause" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3" y="2.5" width="3.3" height="11" rx="1"/><rect x="9.7" y="2.5" width="3.3" height="11" rx="1"/></svg>
+    <svg class="ico ico-play" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4.2 2.2 13 8 4.2 13.8Z"/></svg>
+  </button>
+  <div class="transport-body">
+    <div class="transport-head">
+      <span class="mono transport-now" id="layerReadout">–</span>
+      <span class="mono transport-pct" id="morphPct">0 %</span>
+    </div>
+    <div class="timeline">
+      <input type="range" id="layerSlider" class="range layer-range" min="0" max="1" step="0.001" value="0" aria-label="Schicht-Morph">
+      <div class="ticks" id="layerTicks"></div>
+    </div>
+  </div>
+  <button type="button" id="speedBtn" class="speed-btn" title="Geschwindigkeit wechseln">1×</button>
+</div>
+<div class="canvas-hint" id="canvasHint">ziehen: rotieren · rad: zoomen · doppelklick: zentrum</div>
+
+<div class="loader" id="loader" hidden>
+  <div class="loader-card glass" role="status" aria-live="polite">
+    <svg class="loader-manta" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="loadGrad" x1="6" y1="12" x2="58" y2="54" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#67f4df"/>
+          <stop offset="0.55" stop-color="#938cff"/>
+          <stop offset="1" stop-color="#ff8fa8"/>
+        </linearGradient>
+      </defs>
+      <path class="manta-draw" d="M32 11C37 20 46 24 58 25C50 30 43 34 38 44C35 50 33 52 32 54C31 52 29 50 26 44C21 34 14 30 6 25C18 24 27 20 32 11Z" stroke="url(#loadGrad)" stroke-width="1.8" stroke-linejoin="round"/>
+      <path class="manta-draw delay" d="M32 16L32 51M23.5 27.5C26.5 33.5 29 36 32 36C35 36 37.5 33.5 40.5 27.5" stroke="url(#loadGrad)" stroke-width="1.2" stroke-linecap="round"/>
+      <circle cx="32" cy="36" r="1.8" fill="#dffdf8"/>
+    </svg>
+    <div class="loader-eyebrow" id="loaderEyebrow">MANTA · webt</div>
+    <div class="loader-title" id="loaderTitle">Geometrie wird gewoben</div>
+    <div class="loader-msg" id="loaderMsg">Die Tiefe öffnet sich …</div>
+    <div class="loader-track"><span></span></div>
+    <div class="loader-note" id="loaderNote"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="alert"></div>
