@@ -124,18 +124,23 @@ def set_slider(page, selector: str, value: float) -> None:
     )
 
 
+def js_click(page, selector: str) -> None:
+    page.evaluate("(sel) => { const el = document.querySelector(sel); if (el) el.click(); }", selector)
+
+
 def click_toggle(page, key: str, on: bool) -> None:
     btn = page.locator(f'#toggleRow .chip-toggle[data-toggle="{key}"]')
     is_on = btn.evaluate("el => el.classList.contains('is-on')")
     if is_on != on:
-        btn.click()
+        js_click(page, f'#toggleRow .chip-toggle[data-toggle="{key}"]')
 
 
 def pause_at(page, fraction: float, breath_off: bool = True) -> None:
-    if page.locator("#playBtn").evaluate("el => el.classList.contains('is-playing')"):
-        page.click("#playBtn")
+    playing = page.locator("#playBtn").evaluate("el => el.classList.contains('is-playing')")
+    if playing:
+        js_click(page, "#playBtn")
     set_slider(page, "#layerSlider", fraction)
-    page.locator('#epsPresets button[data-eps="balanced"]').click()
+    js_click(page, '#epsPresets button[data-eps="balanced"]')
     if breath_off:
         click_toggle(page, "breath", False)
 
@@ -169,21 +174,30 @@ def main() -> int:
             print("wrote 01_manifold_real.png")
 
             click_toggle(page, "labels", True)
-            page.locator('.metric-tab[data-metric="logit"]').click()
+            js_click(page, '.metric-tab[data-metric="logit"]')
             page.evaluate("document.querySelector('#rightPanel .panel-scroll').scrollTop = 355")
             page.wait_for_timeout(1800)
             page.screenshot(path=str(OUT / "02_research_real.png"))
             print("wrote 02_research_real.png")
+
+            if os.environ.get("MANTA_CAPTURE_GIF", "1") != "0":
+                with page.expect_download(timeout=300000) as dl:
+                    js_click(page, "#gifBtn")
+                gif_path = OUT / "05_manifold_real.gif"
+                dl.value.save_as(str(gif_path))
+                info = page.evaluate("window.__MANTA_LAST_GIF__ || null")
+                print("wrote 05_manifold_real.gif", info)
+                page.wait_for_timeout(700)
             page.close()
 
             demo = browser.new_page(viewport={"width": 1440, "height": 900}, device_scale_factor=1)
             demo.goto(DEMO_URL, wait_until="domcontentloaded", timeout=30000)
             wait_ready(demo, "Synthetischer Kontrollfall")
             demo.fill("#seedInput", "7")
-            demo.click("#promptFromSeed")
+            js_click(demo, "#promptFromSeed")
             wait_ready(demo, "Synthetischer Kontrollfall")
             pause_at(demo, 0.42)
-            demo.locator('.metric-tab[data-metric="h1"]').click()
+            js_click(demo, '.metric-tab[data-metric="h1"]')
             demo.evaluate("document.querySelector('#rightPanel .panel-scroll').scrollTop = 430")
             demo.wait_for_timeout(2200)
             demo.screenshot(path=str(OUT / "03_synthetic_control.png"))
@@ -194,7 +208,7 @@ def main() -> int:
             mobile.goto(DEMO_URL, wait_until="domcontentloaded", timeout=30000)
             wait_ready(mobile, "Synthetischer Kontrollfall")
             mobile.fill("#seedInput", "4")
-            mobile.click("#promptFromSeed")
+            js_click(mobile, "#promptFromSeed")
             wait_ready(mobile, "Synthetischer Kontrollfall")
             pause_at(mobile, 0.38)
             mobile.wait_for_timeout(1800)
