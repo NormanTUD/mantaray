@@ -1,11 +1,14 @@
   const modelById = (id) => (BOOT.models || []).find((m) => m.id === id) || null;
   const reductionById = (id) => (BOOT.reductions || []).find((r) => r.id === id) || null;
 
+  const numpyModelSupported = (m) =>
+    !!m && !m.synthetic && (m.id === "gpt2" || m.id === "distilgpt2" || String(m.id).startsWith("roneneldan/TinyStories"));
+
   function modelOptionText(m) {
     if (m.synthetic) return `${m.label} · ohne Gewichte`;
     let suffix = ` · ${m.params} · ${m.layers}L`;
     if (BOOT.demoMode) suffix += " · Demo";
-    else if (BOOT.numpyMode && !(m.id === "gpt2" || m.id === "distilgpt2")) suffix += " · braucht PyTorch";
+    else if (BOOT.numpyMode && !numpyModelSupported(m)) suffix += " · braucht PyTorch";
     return `${m.label}${suffix}`;
   }
 
@@ -15,8 +18,8 @@
     let note = m.note;
     if (BOOT.demoMode && !m.synthetic) {
       note = "Demo-Modus: nur der synthetische Kontrollfall ist verfügbar. Starte ohne --demo für echte Modelle.";
-    } else if (BOOT.numpyMode && !m.synthetic && !(m.id === "gpt2" || m.id === "distilgpt2")) {
-      note = "NumPy-GPT-2-Fallback aktiv – dieses Modell braucht PyTorch. Verfügbar sind hier GPT-2 und DistilGPT-2.";
+    } else if (BOOT.numpyMode && !m.synthetic && !numpyModelSupported(m)) {
+      note = "NumPy-Fallback aktiv – dieses Modell braucht PyTorch. Verfügbar sind hier GPT-2, DistilGPT-2 und TinyStories (GPT-Neo).";
     }
     setText($("#modelNote"), note);
   }
@@ -33,8 +36,7 @@
       const opt = document.createElement("option");
       opt.value = m.id;
       opt.textContent = modelOptionText(m);
-      const gpt2Family = m.id === "gpt2" || m.id === "distilgpt2";
-      if ((BOOT.demoMode && !m.synthetic) || (BOOT.numpyMode && !m.synthetic && !gpt2Family)) {
+      if ((BOOT.demoMode && !m.synthetic) || (BOOT.numpyMode && !m.synthetic && !numpyModelSupported(m))) {
         opt.disabled = true;
       }
       ms.appendChild(opt);

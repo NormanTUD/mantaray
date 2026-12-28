@@ -80,7 +80,8 @@
   }
 
   function sourceLine(data) {
-    const backend = data.model && data.model.backend === "numpy-gpt2" ? " · NumPy-Fallback" : "";
+    const isNumpy = !!(data.model && data.model.backend && String(data.model.backend).startsWith("numpy"));
+    const backend = isNumpy ? " · NumPy-Fallback" : "";
     if (data.source === "synthetic") {
       return data.preview
         ? "Vorschau · synthetischer Kontrollfall · keine Modellgewichte geladen"
@@ -99,7 +100,9 @@
     facts.push(`<span class="fact-pill"><strong>${data.model.hidden}</strong> d</span>`);
     facts.push(`<span class="fact-pill"><strong>${state.T}</strong> Tokens</span>`);
     facts.push(`<span class="fact-pill">${data.elapsedMs} ms</span>`);
-    if (data.model.backend === "numpy-gpt2") facts.push(`<span class="fact-pill">NumPy-GPT-2</span>`);
+    if (data.model.backend && String(data.model.backend).startsWith("numpy")) {
+      facts.push(`<span class="fact-pill">${data.model.backend === "numpy-gptneo" ? "NumPy-GPT-Neo" : "NumPy-GPT-2"}</span>`);
+    }
     if (data.truncated) facts.push(`<span class="fact-pill warn">auf ${BOOT.maxTokens} Tokens gekürzt</span>`);
     if (data.geometry && data.geometry.fallbackLayers && data.geometry.fallbackLayers.length) {
       facts.push(`<span class="fact-pill warn">${data.geometry.fallbackLayers.length}× PCA-Fallback</span>`);
