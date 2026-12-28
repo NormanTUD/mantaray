@@ -7,7 +7,9 @@ docs/screenshots/.
 
 Environment overrides:
   MANTA_MODEL_PYTHON   Python used for the real-model server (default: this Python)
-  MANTA_FORCE_NUMPY=1  Force the NumPy-GPT-2 fallback for GPT-2 family models
+  MANTA_FORCE_NUMPY=1  Force the NumPy fallback (GPT-2 family and TinyStories/GPT-Neo)
+  MANTA_SKIP_STILLS=1  Only regenerate the TinyStories export GIF (skip PNG stills)
+  MANTA_CAPTURE_GIF=0  Skip the GIF export
   MANTA_CHROMIUM       Chromium executable (default: /usr/local/bin/chromium)
   MANTA_PLAYWRIGHT_NODE  Node executable for Playwright's driver, if needed
   MANTA_MESA_DIR       Optional Mesa directory for software WebGL (default: /tmp/opencode/mesa)
@@ -155,6 +157,7 @@ def scroll_right_to(page, selector: str) -> None:
 def main() -> int:
     model_python = os.environ.get("MANTA_MODEL_PYTHON", sys.executable)
     real_env = {"MANTA_NUMPY_GPT2": "1"} if os.environ.get("MANTA_FORCE_NUMPY") == "1" else {}
+    skip_stills = os.environ.get("MANTA_SKIP_STILLS") == "1"
     demo_log_path = OUT / "_server_demo.log"
     real_log_path = OUT / "_server_real.log"
     demo_proc, demo_log = start_server(DEMO_PORT, True, sys.executable, None, demo_log_path)
@@ -168,21 +171,41 @@ def main() -> int:
             page = browser.new_page(viewport={"width": 1440, "height": 900}, device_scale_factor=1)
             page.goto(REAL_URL, wait_until="domcontentloaded", timeout=30000)
             wait_ready(page, "Echtes Sprachmodell")
-            pause_at(page, 0.36)
-            page.wait_for_timeout(2600)
-            page.screenshot(path=str(OUT / "01_manifold_real.png"))
-            print("wrote 01_manifold_real.png")
+            if not skip_stills:
+                pause_at(page, 0.36)
+                page.wait_for_timeout(2200)
+                page.screenshot(path=str(OUT / "01_manifold_real.png"))
+                print("wrote 01_manifold_real.png")
 
-            click_toggle(page, "labels", True)
-            js_click(page, '.metric-tab[data-metric="logit"]')
-            page.evaluate("document.querySelector('#rightPanel .panel-scroll').scrollTop = 355")
-            page.wait_for_timeout(1800)
-            page.screenshot(path=str(OUT / "02_research_real.png"))
-            print("wrote 02_research_real.png")
+                click_toggle(page, "labels", True)
+                js_click(page, '.metric-tab[data-metric="logit"]')
+                page.evaluate("document.querySelector('#rightPanel .panel-scroll').scrollTop = 355")
+                page.wait_for_timeout(1800)
+                page.screenshot(path=str(OUT / "02_research_real.png"))
+                print("wrote 02_research_real.png")
 
             if os.environ.get("MANTA_CAPTURE_GIF", "1") != "0":
+                page.select_option("#modelSelect", "roneneldan/TinyStories-8M")
+                page.fill(
+                    "#promptInput",
+                    "A little manta ray named Momo danced in the waves with her friends.",
+                )
+                page.fill("#seedInput", "7")
+                with page.expect_response(
+                    lambda r: "/api/analyze" in r.url and r.request.method == "POST", timeout=120000
+                ) as resp_info:
+                    js_click(page, "#analyzeBtn")
+                if resp_info.value.status != 200:
+                    raise RuntimeError(f"TinyStories analyze failed with HTTP {resp_info.value.status}")
+                wait_ready(page, "TinyStories 8M", timeout=180000)
+                page.wait_for_timeout(900)
+                page.evaluate("document.querySelector('#rightPanel .panel-scroll').scrollTop = 0")
+                click_toggle(page, "labels", True)
+                click_toggle(page, "breath", False)
+                js_click(page, '#epsPresets button[data-eps="balanced"]')
+                page.wait_for_timeout(700)
                 js_click(page, "#exportBtn")
-                with page.expect_download(timeout=360000) as dl:
+                with page.expect_download(timeout=420000) as dl:
                     js_click(page, "#exportGifBtn")
                 gif_path = OUT / "05_manifold_real.gif"
                 dl.value.save_as(str(gif_path))
@@ -191,31 +214,32 @@ def main() -> int:
                 page.wait_for_timeout(700)
             page.close()
 
-            demo = browser.new_page(viewport={"width": 1440, "height": 900}, device_scale_factor=1)
-            demo.goto(DEMO_URL, wait_until="domcontentloaded", timeout=30000)
-            wait_ready(demo, "Synthetischer Kontrollfall")
-            demo.fill("#seedInput", "7")
-            js_click(demo, "#promptFromSeed")
-            wait_ready(demo, "Synthetischer Kontrollfall")
-            pause_at(demo, 0.42)
-            js_click(demo, '.metric-tab[data-metric="h1"]')
-            demo.evaluate("document.querySelector('#rightPanel .panel-scroll').scrollTop = 430")
-            demo.wait_for_timeout(2200)
-            demo.screenshot(path=str(OUT / "03_synthetic_control.png"))
-            print("wrote 03_synthetic_control.png")
-            demo.close()
+            if not skip_stills:
+                demo = browser.new_page(viewport={"width": 1440, "height": 900}, device_scale_factor=1)
+                demo.goto(DEMO_URL, wait_until="domcontentloaded", timeout=30000)
+                wait_ready(demo, "Synthetischer Kontrollfall")
+                demo.fill("#seedInput", "7")
+                js_click(demo, "#promptFromSeed")
+                wait_ready(demo, "Synthetischer Kontrollfall")
+                pause_at(demo, 0.42)
+                js_click(demo, '.metric-tab[data-metric="h1"]')
+                demo.evaluate("document.querySelector('#rightPanel .panel-scroll').scrollTop = 430")
+                demo.wait_for_timeout(2200)
+                demo.screenshot(path=str(OUT / "03_synthetic_control.png"))
+                print("wrote 03_synthetic_control.png")
+                demo.close()
 
-            mobile = browser.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=1)
-            mobile.goto(DEMO_URL, wait_until="domcontentloaded", timeout=30000)
-            wait_ready(mobile, "Synthetischer Kontrollfall")
-            mobile.fill("#seedInput", "4")
-            js_click(mobile, "#promptFromSeed")
-            wait_ready(mobile, "Synthetischer Kontrollfall")
-            pause_at(mobile, 0.38)
-            mobile.wait_for_timeout(1800)
-            mobile.screenshot(path=str(OUT / "04_mobile.png"))
-            print("wrote 04_mobile.png")
-            mobile.close()
+                mobile = browser.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=1)
+                mobile.goto(DEMO_URL, wait_until="domcontentloaded", timeout=30000)
+                wait_ready(mobile, "Synthetischer Kontrollfall")
+                mobile.fill("#seedInput", "4")
+                js_click(mobile, "#promptFromSeed")
+                wait_ready(mobile, "Synthetischer Kontrollfall")
+                pause_at(mobile, 0.38)
+                mobile.wait_for_timeout(1800)
+                mobile.screenshot(path=str(OUT / "04_mobile.png"))
+                print("wrote 04_mobile.png")
+                mobile.close()
 
             browser.close()
         if demo_log_path.exists():

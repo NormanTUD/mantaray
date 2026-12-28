@@ -28,13 +28,17 @@ erste Ansicht ist immer ein **echtes Modell**, kein gestelltes Bild.
 ## Das exportierte GIF
 
 Dieses GIF wurde direkt aus der Website exportiert – über **Export → GIF** in der
-Transportleiste (Taste `G` öffnet das Menü), aus einem echten DistilGPT-2-Lauf, mit
-eingebrannten Token-Labels und Schicht-Caption. Der Export läuft vollständig lokal im
-Browser: 960 × 600 px, 20 fps, bis zu 132 Frames, 256er-Globalpalette ohne Dithering,
-sanfte Kamera-Drehung und mehr Rand für Manifold und Labels.
+Transportleiste (Taste `G` öffnet das Menü), aus einem echten **TinyStories-8M**-Lauf
+(GPT-Neo, 8 Schichten, 256d; Prompt: *„A little manta ray named Momo danced in the waves
+with her friends.“*, PCA). Das winzige Modell wurde unter anderem wegen seiner breiten,
+flügelartigen Manifold-Form gewählt; mit β₁ bis 3 und 55 Flächen im mittleren Snapshot
+sieht der Rips-Komplex dort am ehesten wie ein Mantarochen aus. Der Export läuft
+vollständig lokal im Browser: 960 × 600 px, 20 fps, bis zu 132 Frames, 256er-Globalpalette
+ohne Dithering, sanfte Kamera-Drehung und mehr Rand für Manifold und Labels. Die Caption
+zeigt nur die aktuelle Schicht (z. B. „Schicht 4“), keine Pfeile.
 
 <p align="center">
-  <img src="docs/screenshots/05_manifold_real.gif" width="820" alt="Aus MANTA exportiertes animiertes GIF: DistilGPT-2-Manifold morpht vorwärts durch die Schichten">
+  <img src="docs/screenshots/05_manifold_real.gif" width="820" alt="Aus MANTA exportiertes animiertes GIF: TinyStories-8M-Manifold morpht vorwärts durch die Schichten">
 </p>
 
 > Der View läuft nur in eine Richtung: vom Embedding bis zur letzten Schicht. Danach bleibt
@@ -44,7 +48,7 @@ sanfte Kamera-Drehung und mehr Rand für Manifold und Labels.
 ## Was MANTA macht
 
 - **Echte kleine Transformer, lokal auf der CPU.** DistilGPT-2, GPT-2, Pythia, OPT,
-  SmolLM2, Qwen2.5 und ein winziges TinyStories-Modell – alles über Hugging Face, ohne GPU.
+  SmolLM2, Qwen2.5 und winzige TinyStories-Modelle (1M/8M) – alles über Hugging Face, ohne GPU.
 - **Satz rein, Geometrie raus.** Jeder Token wird zu einem Punkt pro Schicht; die
   Hidden States werden L2-normalisiert, zentriert, pro Schicht auf RMS 1 skaliert und in
   3D projiziert.
@@ -129,15 +133,17 @@ geladen und danach im Speicher gehalten. Der Browser öffnet sich automatisch; m
 | <img src="docs/screenshots/01_manifold_real.png" width="440" alt="Manifold-Ansicht mit echtem DistilGPT-2"> **01 · Echter DistilGPT-2-Lauf** – Manifold, 3D-Gitter, Labels, fixiertes Zentrum. | <img src="docs/screenshots/02_research_real.png" width="440" alt="Feldnotizen mit Logit-Lens-Kurve"> **02 · Feldnotizen** – Logit-Lens-Kurve, β-Zahlen, nächste-Token-Verteilung. |
 | <img src="docs/screenshots/03_synthetic_control.png" width="440" alt="Synthetischer Kontrollfall mit H1-Barcode"> **03 · Synthetischer Kontrollfall** – bewusst gebauter Flügel mit H₁-Kurve und Barcode. | <img src="docs/screenshots/04_mobile.png" width="220" alt="MANTA auf dem Smartphone"> **04 · Mobil** – derselbe View auf 390 × 844. |
 
-Die Screenshots wurden mit `tools/capture_screenshots.py` aus echten Läufen erzeugt
-(distilgpt2 über den NumPy-GPT-2-Fallback der Testumgebung; mit PyTorch läuft derselbe
-Forward-Pass über Transformers).
+Die Screenshots 01–04 wurden mit `tools/capture_screenshots.py` aus echten Läufen erzeugt
+(DistilGPT-2 über den NumPy-GPT-2-Fallback der Testumgebung); das exportierte GIF in
+Abschnitt „Das exportierte GIF“ stammt aus einem TinyStories-8M-Lauf über den
+NumPy-GPT-Neo-Fallback. Mit PyTorch laufen dieselben Forward-Pässe über Transformers.
 
 ## Modelle und Projektionen
 
 | Modell | Parameter | Schichten | Hidden | Hinweis |
 | --- | ---: | ---: | ---: | --- |
-| `roneneldan/TinyStories-8M` | 8M | 8 | 256 | sehr leicht, GPT-Neo, Kindergeschichten |
+| `roneneldan/TinyStories-1M` | 1M | 8 | 64 | extrem winzig, GPT-Neo, Kindergeschichten |
+| `roneneldan/TinyStories-8M` | 8M | 8 | 256 | sehr leicht, GPT-Neo, Kindergeschichten; GIF-Modell |
 | `distilgpt2` | 82M | 6 | 768 | Standard; schneller Einstieg |
 | `EleutherAI/pythia-70m-deduped` | 70M | 6 | 512 | Interpretierbarkeits-Liebling |
 | `gpt2` | 124M | 12 | 768 | klassische Referenz |
@@ -146,6 +152,9 @@ Forward-Pass über Transformers).
 | `HuggingFaceTB/SmolLM2-135M` | 135M | 30 | 576 | tiefer Morph-Parcours |
 | `Qwen/Qwen2.5-0.5B` | 0.5B | 24 | 896 | größer, erster Lauf braucht Geduld |
 | `synthetic` | – | 12 | 64 | Kontrollfall ohne Gewichte |
+
+Der **NumPy-Fallback** (ohne PyTorch) unterstützt die GPT-2-Familie sowie TinyStories
+(GPT-Neo) und lädt bei Bedarf auch `pytorch_model.bin` ohne Torch.
 
 **Projektionen in 3D**
 
