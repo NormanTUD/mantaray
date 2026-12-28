@@ -1,5 +1,5 @@
-[manta 21:43:49] Start · Python 3.14.10 · /usr/bin/python3
-[manta 21:43:49] Modus: Demo · nur synthetische Kontrollfälle, keine Modellgewichte
+[manta 21:50:27] Start · Python 3.14.10 · /usr/bin/python3
+[manta 21:50:27] Modus: Demo · nur synthetische Kontrollfälle, keine Modellgewichte
 
   MANTA · Rips manifolds through transformer layers
   ────────────────────────────────────────────────────────────────
@@ -10,3 +10,4 @@
   ────────────────────────────────────────────────────────────────
 
 [manta] "GET /api/health HTTP/1.1" 200 -
+[manta] "GET / HTTP/1.1" 200 -

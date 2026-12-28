@@ -1913,7 +1913,7 @@ button {
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 20px 21px 14px;
+  padding: 18px 21px 12px;
   scrollbar-width: thin;
   scrollbar-color: rgba(120, 180, 200, 0.25) transparent;
   overscroll-behavior: contain;
@@ -1988,7 +1988,7 @@ button {
 /* ---------------------------------------------------------------- fields */
 
 .field {
-  margin-top: 15px;
+  margin-top: 14px;
 }
 
 .field-label {
@@ -2033,7 +2033,7 @@ input[type="number"] {
 }
 
 textarea {
-  min-height: 72px;
+  min-height: 62px;
   max-height: 150px;
   resize: vertical;
   padding: 10px 12px;
@@ -2311,7 +2311,7 @@ input[type="number"] {
 
 .panel-cta {
   flex: 0 0 auto;
-  padding: 10px 21px 13px;
+  padding: 8px 21px 11px;
   border-top: 1px solid rgba(150, 222, 255, 0.09);
   background: linear-gradient(180deg, rgba(4, 11, 20, 0.28), rgba(3, 9, 16, 0.72));
 }

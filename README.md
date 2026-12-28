@@ -83,8 +83,14 @@ uv run manta_manifold.py
 python3 manta_manifold.py
 
 # Sofort ausprobieren, ohne Modell-Download und ohne PyTorch
+python3 manta_manifold.py --demo
+
+# oder über uv (installiert alle Abhängigkeiten aus dem Skriptkopf)
 uv run manta_manifold.py --demo
 ```
+
+> `--demo` selbst braucht nur `numpy`, `scipy` und `scikit-learn`; `uv run` installiert
+> anhand des Skriptkopfs trotzdem alle gelisteten Pakete.
 
 Beim ersten echten Lauf wird das Standardmodell **DistilGPT-2** (~353 MB) von Hugging Face
 geladen und danach im Speicher gehalten. Der Browser öffnet sich automatisch; mit
@@ -184,8 +190,8 @@ erster Eindruck. Zwei Dinge wurden daraufhin geändert und geprüft:
    Torusform. Gemessen wurde unter anderem:
    - Default-Prompt: β₁ @ ε₀ über die 7 Snapshots `[1, 2, 1, 1, 0, 0, 0]`,
      H₁-Gesamtpersistenz 0,089–0,309, Anisotropie 0,56–0,97.
-   - Andere Prompts liefern andere Betti-Verläufe (z. B. `[1, 0, 0, 0, 0, 0, 0]` oder
-     durchgehend 0) und andere H₁-Persistenz.
+   - Andere Prompts liefern andere Betti-Verläufe und H₁-Persistenzen – im Test deutlich
+     weniger Schleifen bis hin zu durchgehend 0.
    - Die letzte Schicht kollabiert oft auf nahezu eine Linie (93–99 % der Varianz in PC1),
      während frühe und mittlere Schichten breiter streuen. Das ist genau die
      Expandieren-und-Kontrahieren-Signatur, die Valeriani et al. (2023) beschreiben.
@@ -281,7 +287,7 @@ python3 src/build.py
 - **Logo / Mantarochen-Foto:** „Giant Manta AdF“ von **Arturo de Frias Marques**,
   lizenziert unter [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/),
   via [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Giant_Manta_AdF.jpg)
-  (1280-px-Fassung, unverändert übernommen). Das Foto steht unter CC BY-SA 4.0 und ist
+  (1280-px-Thumbnail, unverändert übernommen). Das Foto steht unter CC BY-SA 4.0 und ist
   nicht Teil des Quellcodes.
 - **GIF-Encoding:** [gifenc](https://github.com/mattdesl/gifenc) v1.0.3 von Matt DesLauriers,
   MIT-Lizenz; eingebettet in `src/app_00_gifenc.js` und `manta_manifold.py`.
