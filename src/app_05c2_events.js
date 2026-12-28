@@ -192,6 +192,7 @@
       }
     });
     $("#playBtn").addEventListener("click", togglePlay);
+    $("#gifBtn").addEventListener("click", () => exportGif());
     const speeds = [0.5, 1, 2];
     $("#speedBtn").addEventListener("click", () => {
       const idx = speeds.indexOf(state.speed);
@@ -260,6 +261,8 @@
         stepLayer(-1);
       } else if (e.key.toLowerCase() === "r") {
         handleRoll();
+      } else if (e.key.toLowerCase() === "g") {
+        exportGif();
       } else if (e.key === "0") {
         resetCamera();
       } else if (e.key === "Escape") {

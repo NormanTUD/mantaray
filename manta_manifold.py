@@ -1148,7 +1148,10 @@ def _load_torch_model(model_id: str) -> tuple[Any, Any, dict[str, Any]]:
     _log(f"PyTorch {torch.__version__} · {threads} CPU-Threads · lade Tokenizer '{model_id}' …")
     _set_progress("tokenizer", f"Lade Tokenizer von {model_id} …", 0.12)
     t_tok = time.perf_counter()
-    tokenizer = AutoTokenizer.from_pretrained(model_id)
+    try:
+        tokenizer = AutoTokenizer.from_pretrained(model_id, local_files_only=True)
+    except Exception:
+        tokenizer = AutoTokenizer.from_pretrained(model_id)
     try:
         vocab_size = len(tokenizer)
     except Exception:
@@ -1157,7 +1160,10 @@ def _load_torch_model(model_id: str) -> tuple[Any, Any, dict[str, Any]]:
     _log(f"  Lade Modellgewichte '{model_id}' … (falls nicht im Cache: Download von Hugging Face nach {_hf_cache_dir()})")
     _set_progress("weights", f"Lade Modellgewichte von {model_id} … (erster Lauf lädt ggf. Hunderte MB)", 0.20)
     t_model = time.perf_counter()
-    model = AutoModelForCausalLM.from_pretrained(model_id)
+    try:
+        model = AutoModelForCausalLM.from_pretrained(model_id, local_files_only=True)
+    except Exception:
+        model = AutoModelForCausalLM.from_pretrained(model_id)
     try:
         model = model.float()
     except Exception:
@@ -1289,7 +1295,10 @@ class NumpyGPT2:
             else:
                 _set_progress("weights", f"Lade Modellgewichte von {model_id} … ({name}, erster Lauf ggf. Download)", 0.24)
             t_f = time.perf_counter()
-            path = hf_hub_download(repo_id=model_id, filename=name)
+            try:
+                path = hf_hub_download(repo_id=model_id, filename=name, local_files_only=True)
+            except Exception:
+                path = hf_hub_download(repo_id=model_id, filename=name)
             try:
                 size = os.path.getsize(path)
                 size_text = f"{size / 1e6:.1f} MB"
@@ -2317,6 +2326,14 @@ input[type="number"] {
   color: var(--faint);
 }
 
+.dedication {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 10.5px;
+  letter-spacing: 0.01em;
+  color: rgba(164, 205, 215, 0.76);
+}
+
 .pulse-dot {
   width: 5px;
   height: 5px;
@@ -3200,6 +3217,46 @@ input[type="number"] {
   background: rgba(12, 29, 46, 0.75);
 }
 
+.gif-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 10px 0 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(103, 244, 223, 0.30);
+  background: linear-gradient(145deg, rgba(12, 38, 48, 0.78), rgba(14, 22, 48, 0.78));
+  color: var(--aqua);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+}
+
+.gif-btn svg {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+}
+
+.gif-btn:hover {
+  color: #ffffff;
+  border-color: rgba(103, 244, 223, 0.6);
+  background: linear-gradient(145deg, rgba(18, 58, 68, 0.9), rgba(26, 34, 74, 0.9));
+  box-shadow: 0 0 22px rgba(103, 244, 223, 0.16);
+}
+
+.gif-btn:active {
+  transform: translateY(1px);
+}
+
+.gif-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
 .canvas-hint {
   position: fixed;
   left: calc(50% - 14px);
@@ -3747,7 +3804,7 @@ input[type="number"] {
     </button>
     <div class="left-foot">
       <span class="pulse-dot" aria-hidden="true"></span>
-      <span>Alles lokal · CPU-freundlich · erster Lauf lädt Gewichte, danach bleibt das Modell im Speicher.</span>
+      <span>Alles lokal · erster Lauf lädt Gewichte.<br><em class="dedication">Den Mantarochen gewidmet – aus Liebe und Respekt.</em></span>
     </div>
   </div>
 </aside>
@@ -3801,7 +3858,7 @@ input[type="number"] {
       <div class="toggle-row" id="toggleRow" role="group" aria-label="Darstellung">
         <button type="button" class="chip-toggle is-on" data-toggle="surface" aria-pressed="true" title="Dreiecksflächen des Rips-Komplexes">Flügel</button>
         <button type="button" class="chip-toggle is-on" data-toggle="edges" aria-pressed="true" title="Kanten der 1-Skelette">Kanten</button>
-        <button type="button" class="chip-toggle" data-toggle="labels" aria-pressed="false" title="Alle Token-Labels einblenden">Labels</button>
+        <button type="button" class="chip-toggle is-on" data-toggle="labels" aria-pressed="true" title="Token-Labels ein- und ausblenden">Labels</button>
         <button type="button" class="chip-toggle is-on" data-toggle="tide" aria-pressed="true" title="Sanfte Gezeiten-Welle in der Fläche">Gezeiten</button>
         <button type="button" class="chip-toggle is-on" data-toggle="breath" aria-pressed="true" title="ε atmet langsam um ±5,5 %">Atmen</button>
       </div>
@@ -3872,6 +3929,10 @@ input[type="number"] {
     </div>
   </div>
   <button type="button" id="speedBtn" class="speed-btn" title="Geschwindigkeit wechseln">1×</button>
+  <button type="button" id="gifBtn" class="gif-btn" title="Aktuellen Manifold-View als animiertes GIF exportieren" aria-label="Manifold-View als GIF exportieren">
+    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.6" y="3" width="12.8" height="10" rx="2.2" stroke="currentColor" stroke-width="1.3"/><path d="M5 3v10M11 3v10M1.8 6.2h2.9M11.3 6.2h2.9M1.8 9.8h2.9M11.3 9.8h2.9" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>
+    <span>GIF</span>
+  </button>
 </div>
 <div class="canvas-hint" id="canvasHint">ziehen: rotieren · rad: zoomen · doppelklick: zentrum</div>
 
@@ -3901,6 +3962,12 @@ input[type="number"] {
 
 <script>
 const BOOT = __BOOT_JSON__;
+/*! gifenc v1.0.3 — MIT License — https://github.com/mattdesl/gifenc */
+const GIFLib = (() => {
+var X={signature:"GIF",version:"89a",trailer:59,extensionIntroducer:33,applicationExtensionLabel:255,graphicControlExtensionLabel:249,imageSeparator:44,signatureSize:3,versionSize:3,globalColorTableFlagMask:128,colorResolutionMask:112,sortFlagMask:8,globalColorTableSizeMask:7,applicationIdentifierSize:8,applicationAuthCodeSize:3,disposalMethodMask:28,userInputFlagMask:2,transparentColorFlagMask:1,localColorTableFlagMask:128,interlaceFlagMask:64,idSortFlagMask:32,localColorTableSizeMask:7};function F(t=256){let e=0,s=new Uint8Array(t);return{get buffer(){return s.buffer},reset(){e=0},bytesView(){return s.subarray(0,e)},bytes(){return s.slice(0,e)},writeByte(r){n(e+1),s[e]=r,e++},writeBytes(r,o=0,i=r.length){n(e+i);for(let c=0;c<i;c++)s[e++]=r[c+o]},writeBytesView(r,o=0,i=r.byteLength){n(e+i),s.set(r.subarray(o,o+i),e),e+=i}};function n(r){var o=s.length;if(o>=r)return;var i=1024*1024;r=Math.max(r,o*(o<i?2:1.125)>>>0),o!=0&&(r=Math.max(r,256));let c=s;s=new Uint8Array(r),e>0&&s.set(c.subarray(0,e),0)}}var O=12,J=5003,lt=[0,1,3,7,15,31,63,127,255,511,1023,2047,4095,8191,16383,32767,65535];function at(t,e,s,n,r=F(512),o=new Uint8Array(256),i=new Int32Array(J),c=new Int32Array(J)){let x=i.length,a=Math.max(2,n);o.fill(0),c.fill(0),i.fill(-1);let l=0,f=0,g=a+1,h=g,b=!1,w=h,_=(1<<w)-1,u=1<<g-1,k=u+1,B=u+2,p=0,A=s[0],z=0;for(let y=x;y<65536;y*=2)++z;z=8-z,r.writeByte(a),I(u);let d=s.length;for(let y=1;y<d;y++){t:{let m=s[y],v=(m<<O)+A,M=m<<z^A;if(i[M]===v){A=c[M];break t}let V=M===0?1:x-M;for(;i[M]>=0;)if(M-=V,M<0&&(M+=x),i[M]===v){A=c[M];break t}I(A),A=m,B<1<<O?(c[M]=B++,i[M]=v):(i.fill(-1),B=u+2,b=!0,I(u))}}return I(A),I(k),r.writeByte(0),r.bytesView();function I(y){for(l&=lt[f],f>0?l|=y<<f:l=y,f+=w;f>=8;)o[p++]=l&255,p>=254&&(r.writeByte(p),r.writeBytesView(o,0,p),p=0),l>>=8,f-=8;if((B>_||b)&&(b?(w=h,_=(1<<w)-1,b=!1):(++w,_=w===O?1<<w:(1<<w)-1)),y==k){for(;f>0;)o[p++]=l&255,p>=254&&(r.writeByte(p),r.writeBytesView(o,0,p),p=0),l>>=8,f-=8;p>0&&(r.writeByte(p),r.writeBytesView(o,0,p),p=0)}}}var $=at;function D(t,e,s){return t<<8&63488|e<<2&992|s>>3}function G(t,e,s,n){return t>>4|e&240|(s&240)<<4|(n&240)<<8}function j(t,e,s){return t>>4<<8|e&240|s>>4}function R(t,e,s){return t<e?e:t>s?s:t}function T(t){return t*t}function tt(t,e,s){var n=0,r=1e100;let o=t[e],i=o.cnt,c=o.ac,x=o.rc,a=o.gc,l=o.bc;for(var f=o.fw;f!=0;f=t[f].fw){let h=t[f],b=h.cnt,w=i*b/(i+b);if(!(w>=r)){var g=0;s&&(g+=w*T(h.ac-c),g>=r)||(g+=w*T(h.rc-x),!(g>=r)&&(g+=w*T(h.gc-a),!(g>=r)&&(g+=w*T(h.bc-l),!(g>=r)&&(r=g,n=f))))}}o.err=r,o.nn=n}function Q(){return{ac:0,rc:0,gc:0,bc:0,cnt:0,nn:0,fw:0,bk:0,tm:0,mtm:0,err:0}}function ut(t,e){let s=e==="rgb444"?4096:65536,n=new Array(s),r=t.length;if(e==="rgba4444")for(let o=0;o<r;++o){let i=t[o],c=i>>24&255,x=i>>16&255,a=i>>8&255,l=i&255,f=G(l,a,x,c),g=f in n?n[f]:n[f]=Q();g.rc+=l,g.gc+=a,g.bc+=x,g.ac+=c,g.cnt++}else if(e==="rgb444")for(let o=0;o<r;++o){let i=t[o],c=i>>16&255,x=i>>8&255,a=i&255,l=j(a,x,c),f=l in n?n[l]:n[l]=Q();f.rc+=a,f.gc+=x,f.bc+=c,f.cnt++}else for(let o=0;o<r;++o){let i=t[o],c=i>>16&255,x=i>>8&255,a=i&255,l=D(a,x,c),f=l in n?n[l]:n[l]=Q();f.rc+=a,f.gc+=x,f.bc+=c,f.cnt++}return n}function H(t,e,s={}){let{format:n="rgb565",clearAlpha:r=!0,clearAlphaColor:o=0,clearAlphaThreshold:i=0,oneBitAlpha:c=!1}=s;if(!t||!t.buffer)throw new Error("quantize() expected RGBA Uint8Array data");if(!(t instanceof Uint8Array)&&!(t instanceof Uint8ClampedArray))throw new Error("quantize() expected RGBA Uint8Array data");let x=new Uint32Array(t.buffer),a=s.useSqrt!==!1,l=n==="rgba4444",f=ut(x,n),g=f.length,h=g-1,b=new Uint32Array(g+1);for(var w=0,u=0;u<g;++u){let C=f[u];if(C!=null){var _=1/C.cnt;l&&(C.ac*=_),C.rc*=_,C.gc*=_,C.bc*=_,f[w++]=C}}T(e)/w<.022&&(a=!1);for(var u=0;u<w-1;++u)f[u].fw=u+1,f[u+1].bk=u,a&&(f[u].cnt=Math.sqrt(f[u].cnt));a&&(f[u].cnt=Math.sqrt(f[u].cnt));var k,B,p;for(u=0;u<w;++u){tt(f,u,!1);var A=f[u].err;for(B=++b[0];B>1&&(p=B>>1,!(f[k=b[p]].err<=A));B=p)b[B]=k;b[B]=u}var z=w-e;for(u=0;u<z;){for(var d;;){var I=b[1];if(d=f[I],d.tm>=d.mtm&&f[d.nn].mtm<=d.tm)break;d.mtm==h?I=b[1]=b[b[0]--]:(tt(f,I,!1),d.tm=u);var A=f[I].err;for(B=1;(p=B+B)<=b[0]&&(p<b[0]&&f[b[p]].err>f[b[p+1]].err&&p++,!(A<=f[k=b[p]].err));B=p)b[B]=k;b[B]=I}var y=f[d.nn],m=d.cnt,v=y.cnt,_=1/(m+v);l&&(d.ac=_*(m*d.ac+v*y.ac)),d.rc=_*(m*d.rc+v*y.rc),d.gc=_*(m*d.gc+v*y.gc),d.bc=_*(m*d.bc+v*y.bc),d.cnt+=y.cnt,d.mtm=++u,f[y.bk].fw=y.fw,f[y.fw].bk=y.bk,y.mtm=h}let M=[];var V=0;for(u=0;;++V){let L=R(Math.round(f[u].rc),0,255),C=R(Math.round(f[u].gc),0,255),Y=R(Math.round(f[u].bc),0,255),E=255;if(l){if(E=R(Math.round(f[u].ac),0,255),c){let st=typeof c=="number"?c:127;E=E<=st?0:255}r&&E<=i&&(L=C=Y=o,E=0)}let K=l?[L,C,Y,E]:[L,C,Y];if(xt(M,K)||M.push(K),(u=f[u].fw)==0)break}return M}function xt(t,e){for(let s=0;s<t.length;s++){let n=t[s],r=n[0]===e[0]&&n[1]===e[1]&&n[2]===e[2],o=n.length>=4&&e.length>=4?n[3]===e[3]:!0;if(r&&o)return!0}return!1}function U(t,e){var s=0,n;for(n=0;n<t.length;n++){let r=t[n]-e[n];s+=r*r}return s}function P(t,e){return e>1?Math.round(t/e)*e:t}function et(t,{roundRGB:e=5,roundAlpha:s=10,oneBitAlpha:n=null}={}){let r=new Uint32Array(t.buffer);for(let o=0;o<r.length;o++){let i=r[o],c=i>>24&255,x=i>>16&255,a=i>>8&255,l=i&255;if(c=P(c,s),n){let f=typeof n=="number"?n:127;c=c<=f?0:255}l=P(l,e),a=P(a,e),x=P(x,e),r[o]=c<<24|x<<16|a<<8|l<<0}}function nt(t,e,s="rgb565"){if(!t||!t.buffer)throw new Error("quantize() expected RGBA Uint8Array data");if(!(t instanceof Uint8Array)&&!(t instanceof Uint8ClampedArray))throw new Error("quantize() expected RGBA Uint8Array data");if(e.length>256)throw new Error("applyPalette() only works with 256 colors or less");let n=new Uint32Array(t.buffer),r=n.length,o=s==="rgb444"?4096:65536,i=new Uint8Array(r),c=new Array(o),x=s==="rgba4444";if(s==="rgba4444")for(let a=0;a<r;a++){let l=n[a],f=l>>24&255,g=l>>16&255,h=l>>8&255,b=l&255,w=G(b,h,g,f),_=w in c?c[w]:c[w]=gt(b,h,g,f,e);i[a]=_}else{let a=s==="rgb444"?j:D;for(let l=0;l<r;l++){let f=n[l],g=f>>16&255,h=f>>8&255,b=f&255,w=a(b,h,g),_=w in c?c[w]:c[w]=bt(b,h,g,e);i[l]=_}}return i}function gt(t,e,s,n,r){let o=0,i=1e100;for(let c=0;c<r.length;c++){let x=r[c],a=x[3],l=q(a-n);if(l>i)continue;let f=x[0];if(l+=q(f-t),l>i)continue;let g=x[1];if(l+=q(g-e),l>i)continue;let h=x[2];l+=q(h-s),!(l>i)&&(i=l,o=c)}return o}function bt(t,e,s,n){let r=0,o=1e100;for(let i=0;i<n.length;i++){let c=n[i],x=c[0],a=q(x-t);if(a>o)continue;let l=c[1];if(a+=q(l-e),a>o)continue;let f=c[2];a+=q(f-s),!(a>o)&&(o=a,r=i)}return r}function rt(t,e,s=5){if(!t.length||!e.length)return;let n=t.map(i=>i.slice(0,3)),r=s*s,o=t[0].length;for(let i=0;i<e.length;i++){let c=e[i];c.length<o?c=[c[0],c[1],c[2],255]:c.length>o?c=c.slice(0,3):c=c.slice();let x=N(n,c.slice(0,3),U),a=x[0],l=x[1];l>0&&l<=r&&(t[a]=c)}}function q(t){return t*t}function W(t,e,s=U){let n=Infinity,r=-1;for(let o=0;o<t.length;o++){let i=t[o],c=s(e,i);c<n&&(n=c,r=o)}return r}function N(t,e,s=U){let n=Infinity,r=-1;for(let o=0;o<t.length;o++){let i=t[o],c=s(e,i);c<n&&(n=c,r=o)}return[r,n]}function ot(t,e,s=U){return t[W(t,e,s)]}function ct(t={}){let{initialCapacity:e=4096,auto:s=!0}=t,n=F(e),r=5003,o=new Uint8Array(256),i=new Int32Array(r),c=new Int32Array(r),x=!1;return{reset(){n.reset(),x=!1},finish(){n.writeByte(X.trailer)},bytes(){return n.bytes()},bytesView(){return n.bytesView()},get buffer(){return n.buffer},get stream(){return n},writeHeader:a,writeFrame(l,f,g,h={}){let{transparent:b=!1,transparentIndex:w=0,delay:_=0,palette:u=null,repeat:k=0,colorDepth:B=8,dispose:p=-1}=h,A=!1;if(s?x||(A=!0,a(),x=!0):A=Boolean(h.first),f=Math.max(0,Math.floor(f)),g=Math.max(0,Math.floor(g)),A){if(!u)throw new Error("First frame must include a { palette } option");pt(n,f,g,u,B),it(n,u),k>=0&&dt(n,k)}let z=Math.round(_/10);wt(n,p,z,b,w);let d=Boolean(u)&&!A;ht(n,f,g,d?u:null),d&&it(n,u),yt(n,l,f,g,B,o,i,c)}};function a(){ft(n,"GIF89a")}}function wt(t,e,s,n,r){t.writeByte(33),t.writeByte(249),t.writeByte(4),r<0&&(r=0,n=!1);var o,i;n?(o=1,i=2):(o=0,i=0),e>=0&&(i=e&7),i<<=2;let c=0;t.writeByte(0|i|c|o),S(t,s),t.writeByte(r||0),t.writeByte(0)}function pt(t,e,s,n,r=8){let o=1,i=0,c=Z(n.length)-1,x=o<<7|r-1<<4|i<<3|c,a=0,l=0;S(t,e),S(t,s),t.writeBytes([x,a,l])}function dt(t,e){t.writeByte(33),t.writeByte(255),t.writeByte(11),ft(t,"NETSCAPE2.0"),t.writeByte(3),t.writeByte(1),S(t,e),t.writeByte(0)}function it(t,e){let s=1<<Z(e.length);for(let n=0;n<s;n++){let r=[0,0,0];n<e.length&&(r=e[n]),t.writeByte(r[0]),t.writeByte(r[1]),t.writeByte(r[2])}}function ht(t,e,s,n){if(t.writeByte(44),S(t,0),S(t,0),S(t,e),S(t,s),n){let r=0,o=0,i=Z(n.length)-1;t.writeByte(128|r|o|0|i)}else t.writeByte(0)}function yt(t,e,s,n,r=8,o,i,c){$(s,n,e,r,t,o,i,c)}function S(t,e){t.writeByte(e&255),t.writeByte(e>>8&255)}function ft(t,e){for(var s=0;s<e.length;s++)t.writeByte(e.charCodeAt(s))}function Z(t){return Math.max(Math.ceil(Math.log2(t)),1)}var Bt=ct
+  return { GIFEncoder: ct, applyPalette: nt, quantize: H };
+})();
+
 (() => {
   "use strict";
 
@@ -4040,7 +4107,7 @@ const BOOT = __BOOT_JSON__;
     toggles: {
       surface: true,
       edges: true,
-      labels: false,
+      labels: true,
       tide: !reduceMotion,
       breath: !reduceMotion,
     },
@@ -4071,6 +4138,8 @@ const BOOT = __BOOT_JSON__;
     labels: [],
     loading: false,
     reprojecting: false,
+    exporting: false,
+    lastGifInfo: null,
     previewLoaded: false,
     loaderTimer: null,
     loaderHideTimer: null,
@@ -6241,6 +6310,7 @@ void main() {
       }
     });
     $("#playBtn").addEventListener("click", togglePlay);
+    $("#gifBtn").addEventListener("click", () => exportGif());
     const speeds = [0.5, 1, 2];
     $("#speedBtn").addEventListener("click", () => {
       const idx = speeds.indexOf(state.speed);
@@ -6309,6 +6379,8 @@ void main() {
         stepLayer(-1);
       } else if (e.key.toLowerCase() === "r") {
         handleRoll();
+      } else if (e.key.toLowerCase() === "g") {
+        exportGif();
       } else if (e.key === "0") {
         resetCamera();
       } else if (e.key === "Escape") {
@@ -6330,7 +6402,349 @@ void main() {
     });
   }
 
+  const GIF_ANCHORS = [
+    [3, 7, 14], [6, 18, 30], [12, 36, 52], [20, 62, 82], [40, 90, 110],
+    [94, 200, 255], [103, 244, 223], [147, 140, 255], [197, 139, 255],
+    [255, 143, 168], [255, 210, 128], [255, 255, 255], [240, 248, 252],
+  ];
+
+  function exportLayerTitle(pos) {
+    if (!state.data) return "";
+    const S = state.S;
+    const p = clamp(pos, 0, S - 1);
+    let i = Math.floor(p);
+    if (i >= S - 1) return layerNameAt(S - 1);
+    const u = p - i;
+    if (u < 0.015) return layerNameAt(i);
+    return `${layerNameAt(i)} → ${layerNameAt(i + 1)}`;
+  }
+
+  function exportFramePlan() {
+    const S = state.S;
+    const fps = 12.5;
+    const delay = 80;
+    if (S <= 1) return { total: 1, move: 1, hold: 0, fps, delay };
+    const layersPerSec = state.speed * Math.max(0.85, (S - 1) / 12);
+    const natural = (S - 1) / Math.max(layersPerSec, 1e-3) + 0.55;
+    const total = clamp(Math.round(natural * fps), 32, 76);
+    const hold = Math.min(6, Math.max(2, Math.round(total * 0.08)));
+    const move = Math.max(12, total - hold);
+    return { total: move + hold, move, hold, fps, delay };
+  }
+
+  function roundRectPath(ctx, x, y, w, h, r) {
+    const radius = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.arcTo(x + w, y, x + w, y + h, radius);
+    ctx.arcTo(x + w, y + h, x, y + h, radius);
+    ctx.arcTo(x, y + h, x, y, radius);
+    ctx.arcTo(x, y, x + w, y, radius);
+    ctx.closePath();
+  }
+
+  function drawGifCaption(ctx, EW, EH, layerPos) {
+    const cx = EW / 2;
+    const eyebrow = stageEyebrow(state.data);
+    const title = exportLayerTitle(layerPos);
+    const eyebrowPx = Math.max(8, Math.round(EW * 0.0115));
+    const titlePx = Math.max(20, Math.round(EW * 0.042));
+    const haloRadius = Math.max(EW * 0.46, 240);
+    const grad = ctx.createRadialGradient(cx, 44, 0, cx, 44, haloRadius);
+    grad.addColorStop(0, "rgba(2,7,13,0.78)");
+    grad.addColorStop(0.55, "rgba(2,7,13,0.36)");
+    grad.addColorStop(1, "rgba(2,7,13,0)");
+    ctx.save();
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, EW, Math.min(EH * 0.4, 180));
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    ctx.font = `600 ${eyebrowPx}px "SFMono-Regular","JetBrains Mono",ui-monospace,Menlo,Consolas,monospace`;
+    ctx.fillStyle = "rgba(160,222,236,0.80)";
+    ctx.fillText(eyebrow.length > 54 ? eyebrow.slice(0, 53) + "…" : eyebrow, cx, 24 + eyebrowPx);
+    ctx.font = `italic 400 ${titlePx}px "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif`;
+    ctx.shadowColor = "rgba(0,0,0,0.62)";
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = "rgba(245,252,253,0.98)";
+    const titleY = 24 + eyebrowPx + titlePx * 1.12;
+    ctx.fillText(title, cx, titleY);
+    ctx.restore();
+    return Math.ceil(titleY + 8);
+  }
+
+  function drawGifLabels(ctx, cam, EW, EH, captionBottom) {
+    if (!state.toggles.labels) return 0;
+    const W = window.innerWidth, H = window.innerHeight;
+    const sx = EW / W, sy = EH / H;
+    const T = state.T;
+    const fontPx = clamp(Math.round(EW / 68), 10, 14);
+    ctx.save();
+    ctx.font = `600 ${fontPx}px "SFMono-Regular","JetBrains Mono",ui-monospace,Menlo,Consolas,monospace`;
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+    const padX = Math.max(5, Math.round(fontPx * 0.52));
+    const dot = Math.max(4, Math.round(fontPx * 0.42));
+    const gap = Math.max(4, Math.round(fontPx * 0.36));
+    const h = Math.round(fontPx * 1.62);
+    const placed = [{ x: EW * 0.14, y: 0, w: EW * 0.72, h: captionBottom }];
+    const items = [];
+    for (let i = 0; i < T; i++) {
+      const p = tidePointArr(state.coords, i);
+      const pr = projectPoint(p[0], p[1], p[2], cam.vp, W, H);
+      if (!pr) continue;
+      const text = state.data.tokens[i].text;
+      const tw = ctx.measureText(text).width;
+      const w = Math.ceil(padX * 2 + dot + gap + tw);
+      items.push({ i, text, x: pr.x * sx, y: pr.y * sy, w, color: cssRgb(state.tokenColors[i], 1) });
+    }
+    items.sort((a, b) => a.y - b.y);
+    const margin = 4;
+    const overlapArea = (r) => {
+      let area = 0;
+      for (const p of placed) {
+        const ox = Math.max(0, Math.min(r.x + r.w, p.x + p.w) - Math.max(r.x, p.x));
+        const oy = Math.max(0, Math.min(r.y + r.h, p.y + p.h) - Math.max(r.y, p.y));
+        area += ox * oy;
+      }
+      return area;
+    };
+    for (const it of items) {
+      const lift = Math.max(11, Math.round(fontPx * 0.95));
+      const off = Math.max(7, Math.round(fontPx * 0.6));
+      const cands = [
+        [it.x - it.w / 2, it.y - lift - h],
+        [it.x - it.w / 2, it.y + lift],
+        [it.x + off, it.y - h / 2],
+        [it.x - off - it.w, it.y - h / 2],
+        [it.x - it.w / 2 - it.w * 0.38, it.y - lift - h * 0.35],
+        [it.x - it.w / 2 + it.w * 0.38, it.y - lift - h * 0.35],
+        [it.x - it.w / 2 - it.w * 0.52, it.y + lift * 0.55],
+        [it.x - it.w / 2 + it.w * 0.52, it.y + lift * 0.55],
+      ];
+      let best = null;
+      let bestScore = Infinity;
+      for (const [cx0, cy0] of cands) {
+        const r = {
+          x: clamp(cx0, margin, Math.max(margin, EW - it.w - margin)),
+          y: clamp(cy0, margin, Math.max(margin, EH - h - margin)),
+          w: it.w,
+          h,
+        };
+        const preferredX = it.x - it.w / 2;
+        const preferredY = it.y - lift - h;
+        const score = overlapArea(r) + Math.abs(r.x - preferredX) * 0.02 + Math.abs(r.y - preferredY) * 0.02;
+        if (score < bestScore) {
+          bestScore = score;
+          best = r;
+          if (overlapArea(r) === 0) break;
+        }
+      }
+      if (!best) continue;
+      placed.push(best);
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,0.36)";
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetY = 2;
+      roundRectPath(ctx, best.x, best.y, best.w, h, Math.min(7, h * 0.38));
+      ctx.fillStyle = "rgba(3,10,18,0.80)";
+      ctx.fill();
+      ctx.shadowColor = "transparent";
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = "rgba(156,220,240,0.28)";
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(best.x + padX + dot / 2, best.y + h / 2, dot / 2, 0, Math.PI * 2);
+      ctx.fillStyle = it.color;
+      ctx.fill();
+      ctx.fillStyle = "rgba(240,251,253,0.97)";
+      ctx.fillText(it.text, best.x + padX + dot + gap, best.y + h / 2 + 0.5);
+      ctx.restore();
+    }
+    ctx.restore();
+    return items.length;
+  }
+
+  async function exportGif() {
+    if (state.exporting || state.loading || state.reprojecting) return false;
+    if (!state.data || !state.gl) {
+      showToast("Kein Manifold-View vorhanden, der exportiert werden könnte.", "error");
+      return false;
+    }
+    const gl = state.gl;
+    state.exporting = true;
+    const gifBtn = $("#gifBtn");
+    if (gifBtn) gifBtn.disabled = true;
+    const snap = {
+      layerPos: state.layerPos,
+      playing: state.playing,
+      direction: state.direction,
+      hold: state.hold,
+      time: state.time,
+      tideMix: state.tideMix,
+      epsEff: state.epsEff,
+      mouseInside: state.mouse.inside,
+      forceGeom: state.forceGeom,
+      forceBetti: state.forceBetti,
+    };
+    state.playing = false;
+    state.mouse.inside = false;
+    state.hover = -1;
+    state.direction = 1;
+
+    const plan = exportFramePlan();
+    const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
+    const maxSide = 800;
+    let EW, EH;
+    if (aspect >= 1) {
+      EW = maxSide;
+      EH = Math.max(2, Math.round(maxSide / aspect));
+    } else {
+      EH = maxSide;
+      EW = Math.max(2, Math.round(maxSide * aspect));
+    }
+    EW -= EW % 2;
+    EH -= EH % 2;
+    const out = document.createElement("canvas");
+    out.width = EW;
+    out.height = EH;
+    const ctx = out.getContext("2d", { alpha: false, willReadFrequently: true });
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+
+    showLoader({
+      eyebrow: "MANTA · GIF-Export",
+      title: "Der Flug wird gewebt",
+      initialMessage: "Rendere Frames aus dem aktuellen View …",
+      note: `${EW}×${EH} · ${plan.total} Frames · 12,5 fps · Labels ${state.toggles.labels ? "an" : "aus"}`,
+    });
+    updateLoaderProgress({ stage: "gif", message: "Rendere Frames aus dem aktuellen View …", progress: 0.02 });
+
+    let gif = null;
+    let palette = null;
+    let framesEncoded = 0;
+    let error = null;
+    let bytes = null;
+    const baseTime = state.time;
+    try {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      for (let k = 0; k < plan.total; k++) {
+        const moveP = Math.min(1, k / Math.max(1, plan.move - 1));
+        const layerPos = (state.S - 1) * sstep(0, 1, moveP);
+        state.layerPos = layerPos;
+        state.time = baseTime + k / plan.fps;
+        state.tideMix = state.toggles.tide ? 1 : 0;
+        const breath = state.toggles.breath ? 1 + 0.055 * Math.sin(state.time * 0.82) : 1;
+        state.epsEff = clamp(state.epsBase * breath, 0, state.dmax);
+        state.coords = interpolateCoords(state.layerPos);
+        state.forceGeom = false;
+        state.forceBetti = false;
+        updateStageUI(true);
+        rebuildGeometry(performance.now());
+        const cam = cameraMatrices();
+        renderFrame(cam);
+        gl.finish();
+        ctx.drawImage(canvas, 0, 0, EW, EH);
+        const captionBottom = drawGifCaption(ctx, EW, EH, layerPos);
+        drawGifLabels(ctx, cam, EW, EH, captionBottom);
+        const rgba = ctx.getImageData(0, 0, EW, EH).data;
+        if (!palette) {
+          const count = Math.floor((EW * EH) / 4);
+          const sample = new Uint8Array(count * 4);
+          let si = 0;
+          for (let pi = 0; pi < EW * EH; pi += 4) {
+            const o = pi * 4;
+            sample[si++] = rgba[o];
+            sample[si++] = rgba[o + 1];
+            sample[si++] = rgba[o + 2];
+            sample[si++] = rgba[o + 3];
+          }
+          palette = GIFLib.quantize(sample, 128, { format: "rgb565" });
+          for (const c of GIF_ANCHORS) {
+            if (palette.length >= 256) break;
+            if (!palette.some((p) => p[0] === c[0] && p[1] === c[1] && p[2] === c[2])) palette.push(c.slice());
+          }
+          gif = GIFLib.GIFEncoder();
+        }
+        const index = GIFLib.applyPalette(rgba, palette, "rgb565");
+        if (k === 0) gif.writeFrame(index, EW, EH, { palette, delay: plan.delay, repeat: 0 });
+        else gif.writeFrame(index, EW, EH, { delay: plan.delay });
+        framesEncoded++;
+        if (k % 2 === 0 || k === plan.total - 1) {
+          updateLoaderProgress({
+            stage: "gif",
+            message: `Rendere Frame ${k + 1} / ${plan.total} …`,
+            progress: 0.03 + (0.9 * (k + 1)) / plan.total,
+          });
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        }
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+      gif.finish();
+      bytes = gif.bytes();
+      updateLoaderProgress({ stage: "gif", message: "GIF wird fertiggestellt …", progress: 0.97 });
+      const blob = new Blob([bytes], { type: "image/gif" });
+      const modelId = String((state.data.model && state.data.model.id) || "model").replace(/[^a-zA-Z0-9]+/g, "-");
+      const filename = `manta_${modelId}_seed${state.data.seed}_${state.data.reduction}.gif`;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 15000);
+      state.lastGifInfo = {
+        filename,
+        bytes: bytes.length,
+        width: EW,
+        height: EH,
+        frames: framesEncoded,
+        labels: state.toggles.labels,
+        durationMs: framesEncoded * plan.delay,
+      };
+      window.__MANTA_LAST_GIF__ = state.lastGifInfo;
+    } catch (err) {
+      error = err;
+      console.error(err);
+    } finally {
+      state.exporting = false;
+      state.layerPos = snap.layerPos;
+      state.playing = snap.playing;
+      state.direction = snap.direction;
+      state.hold = snap.hold;
+      state.time = snap.time;
+      state.tideMix = snap.tideMix;
+      state.epsEff = snap.epsEff;
+      state.mouse.inside = snap.mouseInside;
+      state.forceGeom = true;
+      state.forceBetti = true;
+      state.lastLayerPos = null;
+      state.lastEpsEff = null;
+      if (gifBtn) gifBtn.disabled = false;
+      updatePlayButton();
+      updateStageUI(true);
+      hideLoader();
+      if (error) {
+        showToast("GIF-Export fehlgeschlagen: " + (error && error.message ? error.message : String(error)), "error", 15000);
+      } else if (state.lastGifInfo) {
+        const info = state.lastGifInfo;
+        showToast(
+          `GIF exportiert: ${info.filename} · ${info.width}×${info.height} · ${info.frames} Frames · ${(info.bytes / 1048576).toFixed(1)} MB`,
+          "info",
+          9000
+        );
+      }
+    }
+    return !error;
+  }
+
   function frame(now) {
+    if (state.exporting) {
+      requestAnimationFrame(frame);
+      return;
+    }
     const nowMs = performance.now();
     const dt = Math.min(0.05, Math.max(0, (nowMs - state.lastFrame) / 1000));
     state.lastFrame = nowMs;
@@ -6541,6 +6955,7 @@ def _print_banner(url: str, demo_mode: bool, numpy_mode: bool) -> None:
     else:
         print("  Modus:             echte kleine Transformer · CPU · erster Lauf lädt Gewichte")
     print("  Beenden:           Strg+C")
+    print("  Widmung:           Den Mantarochen – aus persönlicher Liebe und Respekt.")
     print(f"  {line}\n")
 
 

@@ -1758,6 +1758,7 @@ def _print_banner(url: str, demo_mode: bool, numpy_mode: bool) -> None:
     else:
         print("  Modus:             echte kleine Transformer · CPU · erster Lauf lädt Gewichte")
     print("  Beenden:           Strg+C")
+    print("  Widmung:           Den Mantarochen – aus persönlicher Liebe und Respekt.")
     print(f"  {line}\n")
 
 

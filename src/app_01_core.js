@@ -137,7 +137,7 @@
     toggles: {
       surface: true,
       edges: true,
-      labels: false,
+      labels: true,
       tide: !reduceMotion,
       breath: !reduceMotion,
     },
@@ -168,6 +168,8 @@
     labels: [],
     loading: false,
     reprojecting: false,
+    exporting: false,
+    lastGifInfo: null,
     previewLoaded: false,
     loaderTimer: null,
     loaderHideTimer: null,

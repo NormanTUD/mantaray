@@ -684,6 +684,14 @@ input[type="number"] {
   color: var(--faint);
 }
 
+.dedication {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 10.5px;
+  letter-spacing: 0.01em;
+  color: rgba(164, 205, 215, 0.76);
+}
+
 .pulse-dot {
   width: 5px;
   height: 5px;
@@ -1565,6 +1573,46 @@ input[type="number"] {
   color: var(--ink);
   border-color: rgba(150, 222, 255, 0.28);
   background: rgba(12, 29, 46, 0.75);
+}
+
+.gif-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 10px 0 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(103, 244, 223, 0.30);
+  background: linear-gradient(145deg, rgba(12, 38, 48, 0.78), rgba(14, 22, 48, 0.78));
+  color: var(--aqua);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+}
+
+.gif-btn svg {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+}
+
+.gif-btn:hover {
+  color: #ffffff;
+  border-color: rgba(103, 244, 223, 0.6);
+  background: linear-gradient(145deg, rgba(18, 58, 68, 0.9), rgba(26, 34, 74, 0.9));
+  box-shadow: 0 0 22px rgba(103, 244, 223, 0.16);
+}
+
+.gif-btn:active {
+  transform: translateY(1px);
+}
+
+.gif-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
 }
 
 .canvas-hint {

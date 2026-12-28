@@ -1,4 +1,8 @@
   function frame(now) {
+    if (state.exporting) {
+      requestAnimationFrame(frame);
+      return;
+    }
     const nowMs = performance.now();
     const dt = Math.min(0.05, Math.max(0, (nowMs - state.lastFrame) / 1000));
     state.lastFrame = nowMs;
