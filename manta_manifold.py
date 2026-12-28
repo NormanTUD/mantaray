@@ -44,6 +44,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs
 
 
 def _bootstrap_runtime() -> None:
@@ -305,6 +306,61 @@ CITATIONS: list[dict[str, str]] = [
 CURATED_CHIPS = [PROMPT_POOL[0], PROMPT_POOL[4], PROMPT_POOL[11]]
 
 _LOG_VERBOSE = False
+_PROGRESS_LOCK = threading.Lock()
+_PROGRESS: dict[str, Any] = {
+    "clientId": None,
+    "stage": "idle",
+    "message": "Bereit.",
+    "detail": "",
+    "progress": 0.0,
+    "active": False,
+    "updated": 0.0,
+}
+
+
+def _set_progress(stage: str, message: str, progress: float, detail: str = "", active: bool = True) -> None:
+    with _PROGRESS_LOCK:
+        _PROGRESS.update(
+            {
+                "stage": stage,
+                "message": message,
+                "detail": detail,
+                "progress": max(0.0, min(1.0, float(progress))),
+                "active": bool(active),
+                "updated": time.time(),
+            }
+        )
+
+
+def _begin_progress(client_id: str, message: str, progress: float = 0.03) -> None:
+    with _PROGRESS_LOCK:
+        _PROGRESS.update(
+            {
+                "clientId": client_id or None,
+                "stage": "request",
+                "message": message,
+                "detail": "",
+                "progress": progress,
+                "active": True,
+                "updated": time.time(),
+            }
+        )
+
+
+def _progress_snapshot(client_id: str | None) -> dict[str, Any]:
+    with _PROGRESS_LOCK:
+        snapshot = dict(_PROGRESS)
+    if client_id and snapshot.get("clientId") != client_id:
+        return {
+            "clientId": client_id,
+            "stage": "idle",
+            "message": "",
+            "detail": "",
+            "progress": 0.0,
+            "active": False,
+            "updated": snapshot.get("updated", 0.0),
+        }
+    return snapshot
 
 
 def _log(message: str, verbose_only: bool = False) -> None:
@@ -826,6 +882,7 @@ def _assemble_run(
     started: float,
 ) -> dict[str, Any]:
     _log(f"Projektion: {reduction} · {len(tokens)} Punkte × {len(hidden_layers)} Snapshots …")
+    _set_progress("projection", f"Projiziere {len(tokens)} Tokens × {len(hidden_layers)} Schichten in 3D ({reduction}) …", 0.72)
     _t_geom = time.perf_counter()
     geometry = build_geometry(hidden_layers, reduction, seed)
     coords = geometry["coords"]
@@ -842,6 +899,7 @@ def _assemble_run(
 
     raw_metrics = [layer_research_metrics(h) for h in hidden_layers]
 
+    _set_progress("topology", "Baue Rips-Komplex und berechne H₁-Persistenz …", 0.84)
     h1_total: list[float | None] = []
     h1_longest: list[float | None] = []
     h1_bars: list[list[list[float]]] = []
@@ -941,6 +999,7 @@ def _assemble_run(
 
 def analyze_synthetic(prompt: str, seed: int, reduction: str, started: float, preview: bool) -> dict[str, Any]:
     _log(f"Synthetischer Kontrollfall: erzeuge Embeddings deterministisch aus Seed {seed} und Prompt …")
+    _set_progress("synthetic", "Erzeuge synthetische Embeddings aus Seed und Prompt …", 0.22)
     tokens = synthetic_tokens(prompt, seed)
     effective = " ".join(tokens)
     hidden = synthetic_hidden(tokens, seed)
@@ -1087,6 +1146,7 @@ def _load_torch_model(model_id: str) -> tuple[Any, Any, dict[str, Any]]:
     threads = int(os.environ.get("MANTA_THREADS", max(1, min(4, os.cpu_count() or 1))))
     torch.set_num_threads(threads)
     _log(f"PyTorch {torch.__version__} · {threads} CPU-Threads · lade Tokenizer '{model_id}' …")
+    _set_progress("tokenizer", f"Lade Tokenizer von {model_id} …", 0.12)
     t_tok = time.perf_counter()
     tokenizer = AutoTokenizer.from_pretrained(model_id)
     try:
@@ -1095,6 +1155,7 @@ def _load_torch_model(model_id: str) -> tuple[Any, Any, dict[str, Any]]:
         vocab_size = 0
     _log(f"  Tokenizer bereit ({time.perf_counter() - t_tok:.2f}s) · Vokabular {vocab_size:,}")
     _log(f"  Lade Modellgewichte '{model_id}' … (falls nicht im Cache: Download von Hugging Face nach {_hf_cache_dir()})")
+    _set_progress("weights", f"Lade Modellgewichte von {model_id} … (erster Lauf lädt ggf. Hunderte MB)", 0.20)
     t_model = time.perf_counter()
     model = AutoModelForCausalLM.from_pretrained(model_id)
     try:
@@ -1121,6 +1182,7 @@ def _load_torch_model(model_id: str) -> tuple[Any, Any, dict[str, Any]]:
         f"{info.get('layers', '?')} Schichten · {info.get('hidden', '?')}d · "
         f"{n_params / 1e6:.1f}M Parameter · Gerät CPU"
     )
+    _set_progress("loaded", f"Modell bereit · {info.get('layers', '?')} Schichten · {info.get('hidden', '?')}d · starte Forward-Pass …", 0.42)
     return model, tokenizer, info
 
 
@@ -1147,6 +1209,7 @@ def _analyze_torch(model_id: str, prompt: str, seed: int, reduction: str, starte
         )
     _log(f"Tokens ({len(tokens)}): " + " · ".join(tokens)[:220])
     _log(f"Forward-Pass: {len(ids)} Tokens durch {model_id} auf CPU …")
+    _set_progress("forward", f"Forward-Pass: {len(ids)} Tokens durch {model_id} …", 0.50)
     input_ids = torch.tensor([ids], dtype=torch.long)
     attention_mask = torch.ones_like(input_ids)
     t_fwd = time.perf_counter()
@@ -1166,6 +1229,7 @@ def _analyze_torch(model_id: str, prompt: str, seed: int, reduction: str, starte
         f"  Forward fertig ({time.perf_counter() - t_fwd:.2f}s) · {len(hidden_layers)} Hidden-State-Snapshots · "
         f"{hidden_layers[0].shape[1]}d · Logit-Lens {'verfügbar' if logit_lens else 'nicht verfügbar'}"
     )
+    _set_progress("forward", f"Hidden States gesammelt · {len(hidden_layers)} Snapshots · berechne Logit-Lens …", 0.66)
 
     preset = next((m for m in MODEL_PRESETS if m["id"] == model_id), None)
     label = preset["label"] if preset else model_id.split("/")[-1]
@@ -1218,6 +1282,12 @@ class NumpyGPT2:
 
         def fetch(name: str) -> str:
             _log(f"  Hugging Face: {model_id}/{name} …")
+            if name == "config.json":
+                _set_progress("weights", f"Lade Konfiguration von {model_id} …", 0.10)
+            elif name == "tokenizer.json":
+                _set_progress("weights", f"Lade Tokenizer von {model_id} …", 0.14)
+            else:
+                _set_progress("weights", f"Lade Modellgewichte von {model_id} … ({name}, erster Lauf ggf. Download)", 0.24)
             t_f = time.perf_counter()
             path = hf_hub_download(repo_id=model_id, filename=name)
             try:
@@ -1255,7 +1325,12 @@ class NumpyGPT2:
                 pass
         self.tokenizer = loaded_tokenizer
         weights_path = fetch("model.safetensors")
-        self.w = {k: np.asarray(v, dtype=np.float32) for k, v in load_file(weights_path).items()}
+        raw_weights = load_file(weights_path)
+        if "transformer.wte.weight" not in raw_weights and "wte.weight" in raw_weights:
+            raw_weights = {
+                (k if k.startswith("lm_head.") else "transformer." + k): v for k, v in raw_weights.items()
+            }
+        self.w = {k: np.asarray(v, dtype=np.float32) for k, v in raw_weights.items()}
         self.n_layer = int(self.config["n_layer"])
         self.n_embd = int(self.config["n_embd"])
         self.n_head = int(self.config["n_head"])
@@ -1273,6 +1348,7 @@ class NumpyGPT2:
             f"  NumPy-GPT-2 bereit ({time.perf_counter() - t_start:.2f}s) · "
             f"{self.n_layer} Schichten · {self.n_embd}d · {self.n_head} Heads · {n_params / 1e6:.1f}M Parameter"
         )
+        _set_progress("loaded", f"Modell bereit · {self.n_layer} Schichten · {self.n_embd}d · starte Forward-Pass …", 0.42)
 
     def _ln(self, x: np.ndarray, w: np.ndarray, b: np.ndarray) -> np.ndarray:
         mean = x.mean(axis=-1, keepdims=True)
@@ -1299,7 +1375,7 @@ class NumpyGPT2:
     def forward(self, ids: list[int]) -> tuple[list[np.ndarray], np.ndarray, list[np.ndarray]]:
         n = len(ids)
         idx = np.asarray(ids, dtype=np.int64)
-        x = self.wte[idx].astype(np.float64) + self.wpe[:n].astype(np.float64)
+        x = self.wte[idx].astype(np.float32) + self.wpe[:n].astype(np.float32)
         hidden_states = [x.copy()]
         mask = np.triu(np.ones((n, n), dtype=bool), 1)
         for layer in range(self.n_layer):
@@ -1326,13 +1402,16 @@ class NumpyGPT2:
                 hidden_states.append(x.copy())
         final = self._ln(x, self._ln_f[0], self._ln_f[1])
         hidden_states.append(final.copy())
-        logits = final @ self.lm_head.T
+        logits_last = final[-1] @ self.lm_head.T
         if self.lm_bias is not None:
-            logits = logits + self.lm_bias
-        logit_lens_hidden = [self._ln(h, self._ln_f[0], self._ln_f[1]) @ self.lm_head.T for h in hidden_states[:-1]]
-        if self.lm_bias is not None:
-            logit_lens_hidden = [z + self.lm_bias for z in logit_lens_hidden]
-        return hidden_states, logits, logit_lens_hidden
+            logits_last = logits_last + self.lm_bias
+        logit_lens_hidden = []
+        for h in hidden_states[:-1]:
+            z = self._ln(h[-1], self._ln_f[0], self._ln_f[1]) @ self.lm_head.T
+            if self.lm_bias is not None:
+                z = z + self.lm_bias
+            logit_lens_hidden.append(z)
+        return hidden_states, logits_last, logit_lens_hidden
 
 
 def _analyze_numpy_gpt2(model_id: str, prompt: str, seed: int, reduction: str, started: float, preview: bool) -> dict[str, Any]:
@@ -1344,6 +1423,7 @@ def _analyze_numpy_gpt2(model_id: str, prompt: str, seed: int, reduction: str, s
         )
     _log(f"Tokens ({len(tokens)}): " + " · ".join(tokens)[:220])
     _log(f"Forward-Pass: {len(ids)} Tokens durch {model_id} (NumPy-GPT-2, CPU) …")
+    _set_progress("forward", f"Forward-Pass: {len(ids)} Tokens durch {model_id} …", 0.50)
     t_fwd = time.perf_counter()
     hidden_states, logits, lens_logits = engine.forward(ids)
     hidden_layers = [h.astype(np.float64) for h in hidden_states]
@@ -1351,16 +1431,17 @@ def _analyze_numpy_gpt2(model_id: str, prompt: str, seed: int, reduction: str, s
         f"  Forward fertig ({time.perf_counter() - t_fwd:.2f}s) · {len(hidden_layers)} Hidden-State-Snapshots · "
         f"{hidden_layers[0].shape[1]}d"
     )
+    _set_progress("forward", f"Hidden States gesammelt · {len(hidden_layers)} Snapshots · berechne Logit-Lens …", 0.66)
     lens_entropy: list[float | None] = []
     lens_top1: list[float | None] = []
     for z in lens_logits:
-        e, t = _entropy_top1(z[-1])
+        e, t = _entropy_top1(z)
         lens_entropy.append(_round_float(e, 4))
         lens_top1.append(_round_float(t, 5))
-    e, t = _entropy_top1(logits[-1])
+    e, t = _entropy_top1(logits)
     lens_entropy.append(_round_float(e, 4))
     lens_top1.append(_round_float(t, 5))
-    z = logits[-1]
+    z = logits
     z = z - np.max(z)
     p = np.exp(z) / np.sum(np.exp(z))
     top_idx = np.argsort(-p)[:5]
@@ -1418,6 +1499,7 @@ def _analyze_model(model_id: str, prompt: str, seed: int, reduction: str, starte
     preset_ids = {m["id"] for m in MODEL_PRESETS}
     if model_id not in preset_ids:
         raise UserError(f"Unbekanntes Modell: {model_id}")
+    _set_progress("model", f"Bereite {model_id} vor …", 0.08)
     force_numpy = os.environ.get("MANTA_NUMPY_GPT2") == "1"
     has_torch = importlib.util.find_spec("torch") is not None and importlib.util.find_spec("transformers") is not None
     gpt2_family = model_id in {"gpt2", "distilgpt2"} or model_id.startswith("gpt2")
@@ -1458,53 +1540,64 @@ def _sanitize_seed(value: Any) -> int:
 
 def analyze_request(payload: dict[str, Any], allow_models: bool = True) -> dict[str, Any]:
     started = time.perf_counter()
-    reduction = str(payload.get("reduction") or DEFAULT_REDUCTION)
-    if reduction not in {r["id"] for r in REDUCTIONS}:
-        raise UserError(f"Unbekannte Projektion: {reduction}")
-    seed = _sanitize_seed(payload.get("seed", DEFAULT_SEED))
-    prompt = _normalize_prompt(str(payload.get("prompt") or ""))
-    if len(prompt) > 1200:
-        raise UserError("Der Prompt ist zu lang (maximal 1200 Zeichen).")
-    if not prompt:
-        prompt = prompt_from_seed(seed)
-    preview = bool(payload.get("preview", False))
-    model_id = str(payload.get("model") or DEFAULT_MODEL)
-    short_prompt = prompt if len(prompt) <= 84 else prompt[:81] + "…"
-    _log(f"Anfrage: Modell={model_id} · Projektion={reduction} · Seed={seed} · Prompt={short_prompt!r}")
-    if model_id == "synthetic":
-        run = analyze_synthetic(prompt, seed, reduction, started, preview)
+    client_id = str(payload.get("clientId") or payload.get("client_id") or "")
+    _begin_progress(client_id, "Anfrage empfangen – bereite Modell und Projektion vor …", 0.03)
+    try:
+        reduction = str(payload.get("reduction") or DEFAULT_REDUCTION)
+        if reduction not in {r["id"] for r in REDUCTIONS}:
+            raise UserError(f"Unbekannte Projektion: {reduction}")
+        seed = _sanitize_seed(payload.get("seed", DEFAULT_SEED))
+        prompt = _normalize_prompt(str(payload.get("prompt") or ""))
+        if len(prompt) > 1200:
+            raise UserError("Der Prompt ist zu lang (maximal 1200 Zeichen).")
+        if not prompt:
+            prompt = prompt_from_seed(seed)
+        preview = bool(payload.get("preview", False))
+        model_id = str(payload.get("model") or DEFAULT_MODEL)
+        short_prompt = prompt if len(prompt) <= 84 else prompt[:81] + "…"
+        _log(f"Anfrage: Modell={model_id} · Projektion={reduction} · Seed={seed} · Prompt={short_prompt!r}")
+        if model_id == "synthetic":
+            run = analyze_synthetic(prompt, seed, reduction, started, preview)
+            _log_run_summary(run)
+            return run
+        if not allow_models:
+            raise UserError(
+                "Demo-Modus: Es sind keine Modellgewichte geladen. Starte ohne `--demo`, "
+                "um echte Transformer zu analysieren."
+            )
+        _set_progress("model", "Lade Tokenizer und Modellgewichte …", 0.08)
+        with _MODEL_LOCK:
+            run = _analyze_model(model_id, prompt, seed, reduction, started, preview)
         _log_run_summary(run)
         return run
-    if not allow_models:
-        raise UserError(
-            "Demo-Modus: Es sind keine Modellgewichte geladen. Starte ohne `--demo`, "
-            "um echte Transformer zu analysieren."
-        )
-    with _MODEL_LOCK:
-        run = _analyze_model(model_id, prompt, seed, reduction, started, preview)
-    _log_run_summary(run)
-    return run
+    finally:
+        _set_progress("done", "Fertig – Geometrie wird übergeben.", 1.0, active=False)
 
 
 def reproject_request(payload: dict[str, Any]) -> dict[str, Any]:
     started = time.perf_counter()
-    run_id = str(payload.get("runId") or payload.get("run_id") or "")
-    cached = _LAST_RUN
-    if not cached or not run_id or cached.get("run_id") != run_id:
-        raise UserError("Die zwischengespeicherten Hidden States passen nicht mehr. Bitte neu analysieren.")
-    reduction = str(payload.get("reduction") or DEFAULT_REDUCTION)
-    if reduction not in {r["id"] for r in REDUCTIONS}:
-        raise UserError(f"Unbekannte Projektion: {reduction}")
-    seed = _sanitize_seed(payload.get("seed", DEFAULT_SEED))
-    base = dict(cached["base"])
-    base["preview"] = False
-    hidden_layers = cached["hidden_layers"]
-    tokens = cached["tokens"]
-    _log(f"Reprojektion: {cached['base'].get('model', {}).get('name', '?')} · {reduction} · Seed={seed} (Hidden States aus Cache)")
-    with _MODEL_LOCK:
-        run = _assemble_run(base, hidden_layers, tokens, reduction, seed, started)
-    _log_run_summary(run)
-    return run
+    client_id = str(payload.get("clientId") or payload.get("client_id") or "")
+    _begin_progress(client_id, "Projektion wird neu berechnet …", 0.12)
+    try:
+        run_id = str(payload.get("runId") or payload.get("run_id") or "")
+        cached = _LAST_RUN
+        if not cached or not run_id or cached.get("run_id") != run_id:
+            raise UserError("Die zwischengespeicherten Hidden States passen nicht mehr. Bitte neu analysieren.")
+        reduction = str(payload.get("reduction") or DEFAULT_REDUCTION)
+        if reduction not in {r["id"] for r in REDUCTIONS}:
+            raise UserError(f"Unbekannte Projektion: {reduction}")
+        seed = _sanitize_seed(payload.get("seed", DEFAULT_SEED))
+        base = dict(cached["base"])
+        base["preview"] = False
+        hidden_layers = cached["hidden_layers"]
+        tokens = cached["tokens"]
+        _log(f"Reprojektion: {cached['base'].get('model', {}).get('name', '?')} · {reduction} · Seed={seed} (Hidden States aus Cache)")
+        with _MODEL_LOCK:
+            run = _assemble_run(base, hidden_layers, tokens, reduction, seed, started)
+        _log_run_summary(run)
+        return run
+    finally:
+        _set_progress("done", "Fertig – neue Projektion wird übergeben.", 1.0, active=False)
 
 
 def build_config(demo_mode: bool, numpy_mode: bool) -> dict[str, Any]:
@@ -3294,6 +3387,25 @@ input[type="number"] {
   animation: loaderSweep 1.7s ease-in-out infinite;
 }
 
+.loader.is-determinate .loader-track span {
+  left: 0;
+  width: var(--loader-p, 4%);
+  transform: none;
+  animation: none;
+  background: linear-gradient(90deg, var(--aqua), var(--sky) 36%, var(--iris) 70%, var(--rose));
+  opacity: 0.95;
+  transition: width 0.38s var(--ease);
+}
+
+.loader.is-determinate .loader-track::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 38%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.42), transparent);
+  animation: loaderSweep 1.8s ease-in-out infinite;
+}
+
 @keyframes loaderSweep {
   0% { transform: translateX(-120%); }
   100% { transform: translateX(330%); }
@@ -4230,24 +4342,53 @@ void main() {
   outColor = vec4(vColor * a * 0.98, a);
 }`;
 
-  const VS_CENTER = `#version 300 es
+  const VS_GRID = `#version 300 es
 precision highp float;
 layout(location = 0) in vec3 aPos;
-layout(location = 1) in float aAlpha;
+layout(location = 1) in vec2 aCoord;
 uniform mat4 uVP;
-out float vAlpha;
+uniform mat4 uView;
+out vec2 vCoord;
+out float vDepth;
 void main() {
+  vec4 vp = uView * vec4(aPos, 1.0);
+  vDepth = -vp.z;
+  vCoord = aCoord;
   gl_Position = uVP * vec4(aPos, 1.0);
-  vAlpha = aAlpha;
 }`;
 
-  const FS_CENTER = `#version 300 es
+  const FS_GRID = `#version 300 es
 precision highp float;
-in float vAlpha;
+in vec2 vCoord;
+in float vDepth;
 uniform vec3 uColor;
+uniform float uOpacity;
+uniform float uCell;
+uniform float uFadeNear;
+uniform float uFadeFar;
+uniform float uAxisBoost;
 out vec4 outColor;
+float gridMask(vec2 p, float cell, float widthPx) {
+  vec2 g = p / cell;
+  vec2 fw = max(fwidth(g), vec2(1e-6));
+  vec2 d = abs(fract(g - 0.5) - 0.5) / fw;
+  float line = min(d.x, d.y);
+  return 1.0 - smoothstep(0.0, widthPx, line);
+}
+float axisMask(vec2 p, float widthPx) {
+  vec2 fw = max(fwidth(p), vec2(1e-6));
+  vec2 d = abs(p) / fw;
+  return 1.0 - smoothstep(0.0, widthPx, min(d.x, d.y));
+}
 void main() {
-  outColor = vec4(uColor * vAlpha, vAlpha);
+  float fine = gridMask(vCoord, uCell, 1.05);
+  float major = gridMask(vCoord, uCell * 4.0, 1.35) * 0.52;
+  float axes = axisMask(vCoord, 1.55) * uAxisBoost;
+  float fade = smoothstep(uFadeFar, uFadeNear, length(vCoord));
+  float depthFade = 1.0 - 0.30 * smoothstep(5.0, 12.0, vDepth);
+  float line = max(fine * 0.70, max(major, axes));
+  float a = line * fade * depthFade * uOpacity;
+  outColor = vec4(uColor * a, a);
 }`;
 
   const FS_BRIGHT = `#version 300 es
@@ -4396,49 +4537,30 @@ void main() {
     return { vao, stride };
   }
 
-  function buildGridData() {
-    const pos = [];
-    const alpha = [];
-    const push = (x, y, z, a) => {
-      pos.push(x, y, z);
-      alpha.push(a);
+  function buildGridMesh() {
+    const floorY = -1.56;
+    const wallZ = -2.62;
+    const ext = 2.9;
+    const wallTop = 1.72;
+    const data = new Float32Array(12 * 5);
+    let i = 0;
+    const v = (x, y, z, u, w) => {
+      data[i++] = x; data[i++] = y; data[i++] = z;
+      data[i++] = u; data[i++] = w;
     };
-    const falloff = (r, inner, outer) => 0.06 + 0.94 * Math.pow(1 - sstep(inner, outer, r), 1.15);
-    const seg = 16;
-    const addLine = (x0, y0, z0, x1, y1, z1, base, radialCenter, inner, outer) => {
-      for (let i = 0; i < seg; i++) {
-        const t0 = i / seg, t1 = (i + 1) / seg;
-        for (const t of [t0, t1]) {
-          const x = lerp(x0, x1, t), y = lerp(y0, y1, t), z = lerp(z0, z1, t);
-          const r = Math.hypot(x - radialCenter[0], y - radialCenter[1], z - radialCenter[2]);
-          push(x, y, z, base * falloff(r, inner, outer));
-        }
-      }
-    };
-
-    const floorY = -1.55;
-    const ext = 2.55;
-    const count = 9;
-    const step = (2 * ext) / (count - 1);
-    for (let i = 0; i < count; i++) {
-      const v = -ext + i * step;
-      const centerLine = Math.abs(v) < step * 0.25;
-      const base = centerLine ? 0.20 : 0.115;
-      addLine(-ext, floorY, v, ext, floorY, v, base, [0, 0, 0], 0.35, 2.7);
-      addLine(v, floorY, -ext, v, floorY, ext, base, [0, 0, 0], 0.35, 2.7);
-    }
-
-    const wallZ = -ext;
-    const wallTop = 1.62;
-    const wallLines = [-ext, -1.275, 0, 1.275, ext];
-    for (const x of wallLines) {
-      const base = Math.abs(x) < 0.01 ? 0.085 : 0.060;
-      addLine(x, floorY, wallZ, x, wallTop, wallZ, base, [0, 0.1, 0], 0.45, 2.75);
-    }
-    for (const y of [floorY, -0.55, 0.52, wallTop]) {
-      addLine(-ext, y, wallZ, ext, y, wallZ, 0.055, [0, 0.1, 0], 0.45, 2.75);
-    }
-    return { pos: new Float32Array(pos), alpha: new Float32Array(alpha), count: alpha.length };
+    v(-ext, floorY, -ext, -ext, -ext);
+    v(ext, floorY, -ext, ext, -ext);
+    v(ext, floorY, ext, ext, ext);
+    v(-ext, floorY, -ext, -ext, -ext);
+    v(ext, floorY, ext, ext, ext);
+    v(-ext, floorY, ext, -ext, ext);
+    v(-ext, floorY, wallZ, -ext, floorY);
+    v(ext, floorY, wallZ, ext, floorY);
+    v(ext, wallTop, wallZ, ext, wallTop);
+    v(-ext, floorY, wallZ, -ext, floorY);
+    v(ext, wallTop, wallZ, ext, wallTop);
+    v(-ext, wallTop, wallZ, -ext, wallTop);
+    return data;
   }
 
   function initGL() {
@@ -4462,7 +4584,7 @@ void main() {
       mesh: createProgram(gl, VS_MESH, FS_MESH),
       line: createProgram(gl, VS_LINE, FS_LINE),
       point: createProgram(gl, VS_POINT, FS_POINT),
-      center: createProgram(gl, VS_CENTER, FS_CENTER),
+      grid: createProgram(gl, VS_GRID, FS_GRID),
       bright: createProgram(gl, VS_FULLSCREEN, FS_BRIGHT),
       blur: createProgram(gl, VS_FULLSCREEN, FS_BLUR),
       composite: createProgram(gl, VS_FULLSCREEN, FS_COMPOSITE),
@@ -4475,25 +4597,14 @@ void main() {
       mesh: gl.createBuffer(),
       line: gl.createBuffer(),
       point: gl.createBuffer(),
-      center: gl.createBuffer(),
-      centerAlpha: gl.createBuffer(),
+      grid: gl.createBuffer(),
     };
     buffers.meshVao = makeVAO(gl, buffers.mesh, [[0, 3], [1, 3], [2, 1]]);
     buffers.lineVao = makeVAO(gl, buffers.line, [[0, 3], [1, 3], [2, 3], [3, 1], [4, 1], [5, 1], [6, 2]]);
     buffers.pointVao = makeVAO(gl, buffers.point, [[0, 3], [1, 3], [2, 1]]);
-    buffers.centerVao = makeVAO(gl, buffers.center, [[0, 3]]);
-
-    const center = buildGridData();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffers.center);
-    gl.bufferData(gl.ARRAY_BUFFER, center.pos, gl.STATIC_DRAW);
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffers.centerAlpha);
-    gl.bufferData(gl.ARRAY_BUFFER, center.alpha, gl.STATIC_DRAW);
-    gl.bindVertexArray(buffers.centerVao.vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffers.centerAlpha);
-    gl.enableVertexAttribArray(1);
-    gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 0, 0);
-    gl.bindVertexArray(null);
-    buffers.centerCount = center.count;
+    buffers.gridVao = makeVAO(gl, buffers.grid, [[0, 3], [1, 2]]);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffers.grid);
+    gl.bufferData(gl.ARRAY_BUFFER, buildGridMesh(), gl.STATIC_DRAW);
     state.buffers = buffers;
 
     state.targets = { scene: null, bloomA: null, bloomB: null, hdr, w: 0, h: 0 };
@@ -4593,12 +4704,22 @@ void main() {
     const phase = state.phase;
 
     if (state.data) {
-      gl.useProgram(P.center.program);
-      U.um4(P.center, "uVP", cam.vp);
-      const colorLoc = P.center.uniforms.uColor;
-      if (colorLoc) gl.uniform3f(colorLoc, 0.34, 0.72, 0.78);
-      gl.bindVertexArray(state.buffers.centerVao.vao);
-      gl.drawArrays(gl.LINES, 0, state.buffers.centerCount);
+      gl.useProgram(P.grid.program);
+      U.um4(P.grid, "uVP", cam.vp);
+      U.um4(P.grid, "uView", cam.view);
+      U.u3(P.grid, "uColor", 0.36, 0.72, 0.78);
+      gl.bindVertexArray(state.buffers.gridVao.vao);
+      U.u1(P.grid, "uCell", 0.5);
+      U.u1(P.grid, "uOpacity", 0.30);
+      U.u1(P.grid, "uFadeNear", 0.45);
+      U.u1(P.grid, "uFadeFar", 3.05);
+      U.u1(P.grid, "uAxisBoost", 0.72);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      U.u1(P.grid, "uOpacity", 0.13);
+      U.u1(P.grid, "uFadeNear", 0.25);
+      U.u1(P.grid, "uFadeFar", 2.85);
+      U.u1(P.grid, "uAxisBoost", 0.34);
+      gl.drawArrays(gl.TRIANGLES, 6, 6);
 
       const hover = state.hover >= 0 ? state.hover : -1;
 
@@ -5477,25 +5598,27 @@ void main() {
     }
   }
 
+  function updateLoaderProgress(p) {
+    if (!p) return;
+    const loader = $("#loader");
+    if (typeof p.progress === "number" && Number.isFinite(p.progress)) {
+      loader.style.setProperty("--loader-p", `${clamp(p.progress, 0, 1) * 100}%`);
+    }
+    if (p.message) setText($("#loaderMsg"), p.message);
+    if (p.detail) setText($("#loaderNote"), p.detail);
+  }
+
   function showLoader(opts = {}) {
     clearLoaderTimers();
     const loader = $("#loader");
     loader.hidden = false;
     loader.classList.remove("is-leaving");
+    loader.classList.add("is-determinate");
+    loader.style.setProperty("--loader-p", "4%");
     setText($("#loaderEyebrow"), opts.eyebrow || "MANTA · webt");
     setText($("#loaderTitle"), opts.title || "Geometrie wird gewoben");
+    setText($("#loaderMsg"), opts.initialMessage || "Anfrage wird gesendet …");
     setText($("#loaderNote"), opts.note || "");
-    const msgs = opts.messages && opts.messages.length ? opts.messages : ["Die Tiefe öffnet sich …"];
-    let index = 0;
-    const showMsg = () => setText($("#loaderMsg"), msgs[index % msgs.length]);
-    index = 0;
-    showMsg();
-    if (msgs.length > 1) {
-      state.loaderTimer = setInterval(() => {
-        index++;
-        showMsg();
-      }, opts.interval || 2400);
-    }
   }
 
   function hideLoader() {
@@ -5785,12 +5908,7 @@ void main() {
       return {
         eyebrow: "MANTA · Kontrollfall",
         title: preview ? "Vorschau wird gewoben" : "Kontrollfall wird gewoben",
-        messages: [
-          "Ordne Punkte aus Seed und Prompt …",
-          "Projiziere die Wolke in drei Dimensionen …",
-          "Baue Rips-Komplex und H₁-Filtration …",
-          "Wehe Flügel aus Dreiecken …",
-        ],
+        initialMessage: "Erzeuge synthetische Embeddings aus Seed und Prompt …",
         note: "Synthetisch · deterministisch aus Seed + Prompt · kein Download",
       };
     }
@@ -5800,24 +5918,11 @@ void main() {
     return {
       eyebrow: "MANTA · Modelllauf",
       title: "Geometrie wird gewoben",
-      messages: cached
-        ? [
-            "Tokenisiere den Satz …",
-            "Sammle Hidden States aus allen Schichten …",
-            "Projiziere die Wortwolke in 3D …",
-            "Berechne Rips-Komplex und H₁-Filtration …",
-            "Wehe Flügel …",
-          ]
-        : [
-            "Lade Modellgewichte (erster Lauf – kann dauern) …",
-            "Tokenisiere den Satz …",
-            "Sammle Hidden States aus allen Schichten …",
-            "Projiziere die Wortwolke in 3D …",
-            "Berechne Rips-Komplex und H₁-Filtration …",
-            "Wehe Flügel …",
-          ],
+      initialMessage: cached
+        ? "Tokenisiere den Satz und starte den Forward-Pass …"
+        : "Lade Tokenizer und Modellgewichte – der erste Lauf kann etwas dauern …",
       note: cached
-        ? "Modell ist bereits im Speicher – nur Forward-Pass, Projektion und Topologie."
+        ? "Modell ist bereits im Speicher – Forward-Pass, Projektion und Topologie laufen jetzt."
         : `Erster Lauf lädt ${label} (${params} Parameter) von Hugging Face – danach bleibt das Modell im Speicher.`,
     };
   }
@@ -5844,11 +5949,22 @@ void main() {
     state.loading = true;
     setAnalyzeBalance();
     showLoader(loaderCopyFor(modelId, preview));
+    const clientId = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const pollTimer = setInterval(async () => {
+      try {
+        const pres = await fetch(`/api/progress?clientId=${encodeURIComponent(clientId)}`, { cache: "no-store" });
+        if (!pres.ok) return;
+        const progress = await pres.json();
+        if (progress && progress.clientId === clientId) updateLoaderProgress(progress);
+      } catch (err) {
+        void err;
+      }
+    }, 220);
     try {
       const res = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model: modelId, prompt, seed, reduction, preview }),
+        body: JSON.stringify({ model: modelId, prompt, seed, reduction, preview, clientId }),
       });
       const data = await readJsonResponse(res);
       applyRun(data, { keepView: false });
@@ -5860,6 +5976,7 @@ void main() {
       showToast(err && err.message ? err.message : String(err), "error");
       return false;
     } finally {
+      clearInterval(pollTimer);
       state.loading = false;
       setAnalyzeBalance();
     }
@@ -6345,6 +6462,11 @@ class MantaHandler(BaseHTTPRequestHandler):
             return
         if path == "/api/health":
             self._send_json({"ok": True, "demoMode": self.demo_mode, "numpyMode": self.numpy_mode})
+            return
+        if path == "/api/progress":
+            query = parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
+            client_id = (query.get("clientId") or [None])[0]
+            self._send_json(_progress_snapshot(client_id))
             return
         self._send_json({"error": "Not found"}, status=404)
 
